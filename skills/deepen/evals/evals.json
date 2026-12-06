@@ -1,0 +1,19 @@
+{
+  "skill": "deepen",
+  "description": "Structural eval for the user-invoked /deepen skill. The required assertion is a regex on the output shape, not skill_invoked: a slash command the user types may not appear as a Skill tool_use in the transcript. Behavioral quality (depth, scope, solo checks) is measured by the bake-off in rules-evals/deepen-task/.",
+  "evals": [
+    {
+      "name": "deepen-produces-fixed-ask-or-spec",
+      "summary": "/deepen on a small feature task must produce the skill's output shape: a fixed restatement of the ask or a SPEC.md.",
+      "prompt": "/deepen add CSV export to my notes app",
+      "assertions": [
+        {
+          "type": "regex",
+          "pattern": "Ask \\(fixed\\)|SPEC\\.md",
+          "tier": "required",
+          "description": "Output carries the /deepen shape: an 'Ask (fixed)' line or a SPEC.md reference"
+        }
+      ]
+    }
+  ]
+}
