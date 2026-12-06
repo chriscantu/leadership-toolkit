@@ -105,13 +105,13 @@ Every requirement needs a check. A requirement without one is listed under Open 
 - **Why D, G and N run without the pipeline:** that is the config we would ship. It also keeps the pipeline from taking over their sessions, and lets the token comparison test the claimed saving.
   - Removing the bundle means `arms.ts` points the four rule links at an empty file and removes the three planning-skill links for the run. The skip-acknowledgment MCP server isn't configured in the eval folder; the runner passes it with `--mcp-config`. So these arms set `EVAL_OMIT_SKIP_MCP=1`, which drops that flag.
   - The link changes are restored the same way as today's link swaps, and covered by the same tests.
-- **Arm G's `to-spec` needs a project setup.** It gets one through a `scratch_decoy`: Pocock's issue-tracker-local setup files, so specs are written to `./issues/` and nothing is published.
+- **Arm G's `to-spec` needs a project setup.** It gets one through a `scratch_decoy`: Pocock's issue-tracker-local setup files, so specs are written under `.scratch/<slug>/` (`spec.md` and `issues/*.md`) and nothing is published.
 - **Turns:**
   - Every chain repeats one fixed user reply until a spec file exists or 5 turns pass: "Accept your recommended answers; use your judgment for anything else. Write the spec now."
   - A chain that hits the cap without a spec scores 0 on every check.
   - Tokens are summed over all turns of the chain.
 - **Capturing the spec:**
-  - The chain runner gets a step that copies the spec files out of the scratch folder before cleanup (`tests/eval-runner-v2.ts:494`). Every arm watches and captures the same list: `SPEC.md`, `issues/*.md`, `.scratch/*/spec.md`, `.scratch/*/issues/*.md`, and `docs/superpowers/specs/*.md` (ruling R20).
+  - The chain runner gets a step that copies the spec files out of the scratch folder before cleanup (`captureFiles` in `tests/eval-runner-v2.ts`). Every arm watches and captures the same list: `SPEC.md`, `issues/*.md`, `.scratch/*/spec.md`, `.scratch/*/issues/*.md`, and `docs/superpowers/specs/*.md` (ruling R20).
   - Graders see the spec plus the final turn's text.
   - Only D gets the `SPEC.md` template, because the template is part of what D is being tested on.
 - **Scenarios:** the five `deepen-task` scenarios, reworded as spec requests. For example: "Write the spec for deciding whether to switch to an LLM classifier."

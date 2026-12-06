@@ -101,6 +101,17 @@ describe("decide (spec §4 decision rule)", () => {
     expect(r.reasons.d.join("\n")).toMatch(/arm order/);
   });
 
+  test("tie with equal tokens but different means: the higher mean wins, and reasons say so", () => {
+    const s = base();
+    const spread = (lo: number, hi: number) => Array.from({ length: 25 }, (_, i) => (i % 2 ? hi : lo));
+    s.d = { ...arm(7, { tokens: 150_000 }), totals: spread(4, 10) }; // mean 6.88
+    s.n = { ...arm(7, { tokens: 150_000 }), totals: spread(5, 10) }; // mean 7.40
+    const r = decide(s);
+    expect(r.winner).toBe("n");
+    expect(r.reasons.n.join("\n")).toMatch(/higher mean total wins/);
+    expect(r.reasons.n.join("\n")).not.toMatch(/arm order/);
+  });
+
   test("top two separated (interval excludes 0) → highest mean wins even if pricier", () => {
     const s = base();
     s.d = arm(8, { tokens: 150_000 });

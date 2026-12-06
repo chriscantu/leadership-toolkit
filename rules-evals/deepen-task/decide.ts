@@ -131,8 +131,9 @@ export function decide(scores: Record<BakeoffArm, ArmScores>): { winner: Bakeoff
     reasons.p.push("no arm qualified: keep p");
     return { winner: "p", qualified, reasons };
   }
-  // The sort is stable, so equal means keep BAKEOFF_ARMS order. A tie goes to lower median
-  // tokens; if tokens are equal too, that order (d, g, n) decides.
+  // A tie (interval includes 0) goes to lower median tokens. If tokens are equal too, the
+  // higher mean total wins; BAKEOFF_ARMS order (d, g, n) matters only when the means are
+  // exactly equal, because the sort is stable.
   const ranked = [...qualified].sort((a, b) => mean(scores[b].totals) - mean(scores[a].totals));
   const [top, second] = ranked;
   if (second === undefined) {
@@ -144,7 +145,12 @@ export function decide(scores: Record<BakeoffArm, ArmScores>): { winner: Bakeoff
   const winner = tie && scores[second].medianInputTokens < scores[top].medianInputTokens ? second : top;
   const versus = `${top} − ${second} interval [${fmt(lo)}, ${fmt(hi)}]`;
   const sameTokens = scores[second].medianInputTokens === scores[top].medianInputTokens;
-  const tieRule = sameTokens ? `median tokens are equal too, so arm order (${BAKEOFF_ARMS.join(", ")}) decides` : "the lower median tokens wins";
+  const sameMean = mean(scores[second].totals) === mean(scores[top].totals);
+  const tieRule = !sameTokens
+    ? "the lower median tokens wins"
+    : sameMean
+      ? "median tokens and mean totals are equal too, so arm order (d, g, n) decides"
+      : "median tokens are equal too, so the higher mean total wins";
   reasons[winner].push(tie ? `wins: ${versus} includes 0, so ${tieRule}` : `wins: highest mean total; ${versus} excludes 0`);
   return { winner, qualified, reasons };
 }

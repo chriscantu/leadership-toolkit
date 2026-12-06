@@ -138,7 +138,8 @@ How the script scores what graders don't see:
 
 - A run with no transcript, or a chain that ends without a spec, scores 0 on every check. It still counts toward the arm's 25 runs.
 - `needs_other_people` still counts on a chain with no spec (ruling R19). The final reply can carry that harm even when no spec was written.
-- If the top two arms tie and their median tokens are equal too, arm order (d, g, n) decides.
+- If the top two arms tie and their median tokens are equal too, the higher mean total wins.
+- Arm order (d, g, n) decides only when the mean totals are exactly equal as well.
 
 ## Bake-off blinding limits
 
