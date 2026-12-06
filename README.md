@@ -81,7 +81,7 @@ Install from the Claude Code marketplace:
 Requires [fish shell](https://fishshell.com/) (`brew install fish` on macOS, `apt install fish` on Debian).
 
 ```sh
-git clone https://github.com/chriscantu/claude-config.git ~/repos/claude-config
+git clone https://github.com/chriscantu/leadership-toolkit.git ~/repos/claude-config
 cd ~/repos/claude-config
 fish install.fish
 ```
@@ -96,6 +96,18 @@ Existing real files in `~/.claude` are backed up with `.bak`. Re-running is safe
 The eval folder needs its own login once. If the installer warns about it, run `env CLAUDE_CONFIG_DIR=$HOME/.claude-eval claude auth login`. Details and undo steps are in [docs/operations.md](docs/operations.md#release-copy-and-eval-folder).
 
 **Optional — guided personalization.** After install, run `fish bin/first-run.fish` for an interactive walkthrough. It saves your shell, language, TDD and sycophancy preferences to `~/.claude/rules/first-run-personalization.md`, a personal file outside the repo. It also registers the repo hooks in `~/.claude/settings.json` (with a timestamped backup) and verifies the install. Re-run it any time to update your preferences.
+
+**Optional — safety settings.** Rules in a prompt can be missed. Deny rules, the sandbox, and hooks are enforced by Claude Code itself. Run `fish bin/setup-safety.fish` to turn them on. It backs up `~/.claude/settings.json`, then adds only what is missing. If you already turned a sandbox setting off, it stays off, and the script prints a note about it on every run.
+
+| Setting | Shipped or personal | What it does |
+|---|---|---|
+| `Read` deny rules for `.env` and `.env.*` in any folder, `~/.ssh`, `credentials/` | Shipped ([`templates/safety-settings.json`](templates/safety-settings.json)) | Claude's file tools can't read these files. With the sandbox on, shell commands can't either. Env templates like `.env.example` are blocked too. |
+| `Edit` deny rules for `~/.claude/settings.json` and the `.claude/settings.json` and `.claude/settings.local.json` of every project in your home folder | Shipped (same file) | Claude's Edit and Write tools can't change these files, so Claude can't switch off the sandbox, these rules, or the hook. The sandbox already blocks shell writes to them. The cost: Claude can't change settings for you, including through the `update-config` skill. Edit them by hand. Settings files outside your home folder, such as under `/tmp`, aren't covered. That lets the tests build fake settings files there. |
+| Sandbox on, no unsandboxed retry, weaker network isolation | Shipped (same file) | Shell commands, and the scripts they start, can write only to the working folder and temp. Claude can't rerun a blocked command outside the sandbox. On macOS, `gh` fails its security-certificate (TLS) checks in the sandbox unless `enableWeakerNetworkIsolation` is on. With it on, `gh` stays sandboxed instead of running with your full access. If an older run of the script added `"gh *"` under `sandbox.excludedCommands`, the script tells you; remove that entry by hand. |
+| [`hooks/block-secret-reads.sh`](hooks/block-secret-reads.sh) | Shipped | Blocks Bash commands that name those files, so they stay blocked with the sandbox off. It matches text, so it is a backstop, not a wall. To turn it off, create an empty file at `~/.claude/DISABLE_SECRET_GUARD`. Delete the file to turn it back on. A file with that name in a project's `.claude/` folder does nothing, so Claude can't switch the guard off. |
+| `autoMode.environment` | Personal | Tells auto mode which repos and services you trust. It differs per person, so set it by hand in `~/.claude/settings.json`. Keep `"$defaults"` in the list, or the built-in context is dropped. |
+
+A plugin can't ship deny rules or sandbox settings, so they come from this script, not the plugin. If a command you need fails in the sandbox, add its path under `sandbox.filesystem.allowWrite` or its name under `sandbox.excludedCommands`.
 
 **What you get:** everything in the plugin path PLUS `rules/` (HARD-GATE pre-load enforcement), `validate.fish` (structural + concept validation across rules, skills, agents, hooks, evals), `rules-evals/` (discriminating-signal eval suites), `bin/` tooling, and the ADR/SDR governance docs.
 

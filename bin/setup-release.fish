@@ -14,6 +14,9 @@
 #
 # Exit: 0 ok, 2 setup error.
 
+# Fall back to /tmp so mktemp templates below work when TMPDIR is unset (#613).
+test -n "$TMPDIR"; or set -gx TMPDIR /tmp
+
 set -l repo (cd (dirname (status --current-filename))/..; and pwd)
 set -l link_flags
 set -l i 1
@@ -81,7 +84,7 @@ if test -n "$old_target"
         set -a prune_flags --prune-root $old_root
     end
 end
-if not fish $release/bin/link-config.fish $prune_flags $link_flags
+if not fish $release/bin/link-config.fish --source $release $prune_flags $link_flags
     echo "ERROR: link-config.fish failed for $release" >&2
     exit 2
 end
@@ -110,7 +113,7 @@ if not cp $settings $backup
 end
 echo "Backed up: $settings -> $backup"
 
-set -l tmp (mktemp)
+set -l tmp (mktemp "$TMPDIR/setup-release.XXXXXX"); or begin; echo "ERROR: mktemp failed in $TMPDIR" >&2; exit 2; end
 jq --arg cmd $hook_cmd '
     .hooks //= {}
     | .hooks.SessionStart //= []
