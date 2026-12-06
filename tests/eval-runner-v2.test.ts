@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { CLI_BASE_ARGS, isTransientCliFailure, withCliRetry } from "./eval-runner-v2.ts";
+import { captureFiles, cliBaseArgs, isTransientCliFailure, withCliRetry, writeTranscript } from "./eval-runner-v2.ts";
 
 type CliRun = Awaited<ReturnType<typeof withCliRetry>>;
 
@@ -27,11 +27,12 @@ const run = (failure: string | undefined, exitCode: number | null = 0): CliRun =
   failure,
 });
 
-describe("CLI_BASE_ARGS model pin", () => {
+describe("cliBaseArgs model pin", () => {
   test("includes an explicit --model with a non-empty value", () => {
-    const i = CLI_BASE_ARGS.indexOf("--model");
+    const args = cliBaseArgs(process.env);
+    const i = args.indexOf("--model");
     expect(i).toBeGreaterThanOrEqual(0);
-    const model = CLI_BASE_ARGS[i + 1];
+    const model = args[i + 1];
     expect(typeof model).toBe("string");
     expect(model.length).toBeGreaterThan(0);
   });
@@ -182,5 +183,77 @@ describe("withCliRetry", () => {
       return run("spawn error: ENOENT no such file");
     }, 2);
     expect(calls).toBe(1);
+  });
+});
+
+describe("cliBaseArgs EVAL_OMIT_SKIP_MCP", () => {
+  test("includes --mcp-config by default", () => {
+    expect(cliBaseArgs({})).toContain("--mcp-config");
+  });
+
+  test("drops --mcp-config and its value when EVAL_OMIT_SKIP_MCP=1", () => {
+    const withMcp = cliBaseArgs({});
+    const without = cliBaseArgs({ EVAL_OMIT_SKIP_MCP: "1" });
+    expect(without).not.toContain("--mcp-config");
+    expect(without.length).toBe(withMcp.length - 2);
+  });
+});
+
+describe("captured files in the transcript", () => {
+  function transcriptFor(scratchFiles: Record<string, string>, patterns: string[]): string {
+    const scratchDir = mkdtempSync(join(tmpdir(), "runner-capture-scratch-"));
+    for (const [rel, content] of Object.entries(scratchFiles)) {
+      mkdirSync(join(scratchDir, rel, ".."), { recursive: true });
+      writeFileSync(join(scratchDir, rel), content);
+    }
+    const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
+    const path = join(outDir, "t.md");
+    try {
+      writeTranscript({
+        path,
+        skillName: "s",
+        evalName: "e",
+        prompt: "p",
+        signals: null,
+        rawStdout: "",
+        rawStderr: "",
+        exitCode: 0,
+        capturedFiles: captureFiles(scratchDir, patterns),
+      });
+      return readFileSync(path, "utf8");
+    } finally {
+      rmSync(scratchDir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  }
+
+  test("a matching file appears as a ### heading followed by its content", () => {
+    const md = transcriptFor({ "SPEC.md": "R1" }, ["SPEC.md"]);
+    expect(md).toContain("## Captured files");
+    expect(md).toMatch(/### SPEC\.md\n\n```+\nR1\n```+/);
+  });
+
+  test("glob patterns match files in subfolders", () => {
+    const md = transcriptFor({ "issues/001-a.md": "I1" }, ["SPEC.md", "issues/*.md"]);
+    expect(md).toContain("### issues/001-a.md");
+    expect(md).toContain("I1");
+  });
+
+  test("no match reads (no matching files)", () => {
+    const md = transcriptFor({}, ["SPEC.md"]);
+    expect(md).toMatch(/## Captured files\n\n\(no matching files\)/);
+  });
+
+  test("a file containing a code fence is wrapped in a longer fence", () => {
+    const md = transcriptFor({ "SPEC.md": "a\n```ts\nx\n```\nb" }, ["SPEC.md"]);
+    expect(md).toContain("### SPEC.md\n\n````\na\n```ts");
+  });
+
+  test("no section when capture_files is not set", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
+    const path = join(outDir, "t.md");
+    writeTranscript({ path, skillName: "s", evalName: "e", prompt: "p", signals: null, rawStdout: "", rawStderr: "", exitCode: 0 });
+    expect(readFileSync(path, "utf8")).not.toContain("## Captured files");
+    rmSync(outDir, { recursive: true, force: true });
   });
 });
