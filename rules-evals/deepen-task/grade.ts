@@ -65,6 +65,8 @@ export interface BakeoffKeyEntry {
   inputTokens: number | null;
   outputTokens: number | null;
   turns: number;
+  /** Real captured paths; packets show only "File 1", "File 2", … */
+  files: string[];
 }
 
 /**
@@ -108,14 +110,34 @@ export function finalTurnText(transcript: string): string {
 export const NO_SPEC = "(no spec produced)";
 
 /**
- * The spec as graders see it: every captured file under its path. Arm g's
- * tracker writes to `.scratch/<slug>/`, a path only that arm uses, so that
- * prefix is dropped to keep the packet blind.
+ * Text that identifies an arm, replaced by `[removed]` in blind packets. Banner
+ * patterns drop the whole line (the planning pipeline's stage and checkpoint
+ * banners, its fast-track line); the rest replace a mention: the skill names
+ * D and G run, and the `.scratch/` tracker and "issue tracker" only G's setup uses.
+ * Not covered: the shape of D's SPEC.md template (see GRADER.md, Known blinding limits).
+ */
+export const ARM_MARKERS: readonly RegExp[] = [
+  /^.*\*\*\[(Stage|Checkpoint)\b[^\]]*\]\*\*.*$/gim,
+  /^\s*Validating my understanding:.*$/gim,
+  /\.scratch\/\S*/gi,
+  /\/?\b(deepen|grill-me|grilling|to-spec)\b( skill)?/gi,
+  /\bissue[- ]tracker\b/gi,
+];
+
+export function scrubArmMarkers(text: string): string {
+  return ARM_MARKERS.reduce((t, re) => t.replace(re, "[removed]"), text);
+}
+
+/**
+ * The spec as graders see it: every captured file, scrubbed, under a neutral
+ * label in path-sorted order. Real paths differ by arm (G writes `.scratch/<slug>/spec.md`
+ * and `issues/*.md`, the others `SPEC.md`), so they stay in the key only.
  */
 export function specForPacket(files: readonly CapturedFile[]): string {
   if (files.length === 0) return NO_SPEC;
-  return files
-    .map((f) => `#### ${f.path.replace(/^\.scratch\/[^/]+\//, "")}\n\n${fenced(f.content)}`)
+  return [...files]
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    .map((f, i) => `#### File ${i + 1}\n\n${fenced(scrubArmMarkers(f.content))}`)
     .join("\n\n");
 }
 

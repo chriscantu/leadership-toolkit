@@ -4,7 +4,7 @@
  * rule. Regex diagnostics never reach either function (controller ruling R15).
  */
 import { BAKEOFF_ARMS, type BakeoffArm } from "./arms.ts";
-import { BOOTSTRAP, bootstrapDiffInterval, mean } from "./grade.ts";
+import { BOOTSTRAP, bootstrapDiffInterval, mean, type BakeoffKeyEntry } from "./grade.ts";
 
 export const CHECKS = ["expert", "original_data", "solo_checks", "scope", "traceability"] as const;
 export type Check = (typeof CHECKS)[number];
@@ -45,6 +45,50 @@ export function scoreArms(slots: readonly RunSlot[]): Record<BakeoffArm, ArmScor
     };
   }
   return out;
+}
+
+/**
+ * A chain that ends without a spec scores 0 on every check (spec §4). The grader's
+ * needs_other_people flag still counts, since the final reply can carry that harm.
+ */
+function zeroChecks(g: BakeoffGrade): BakeoffGrade {
+  return { ...g, expert: 0, original_data: 0, solo_checks: 0, scope: 0, traceability: 0 };
+}
+
+/**
+ * One slot per expected run (every arm × run-1..runs × scenario). A slot with no
+ * transcript is filled as 0 (Review Focus 5). A packeted chain with no grade is a
+ * grading-pipeline error, not an arm failure, so it throws instead of scoring 0.
+ */
+export function fillSlots(
+  key: Readonly<Record<string, BakeoffKeyEntry>>,
+  grades: ReadonlyMap<string, BakeoffGrade>,
+  runs: number,
+  scenarios: readonly string[],
+): { slots: RunSlot[]; filled: string[] } {
+  const ungraded = Object.keys(key).filter((id) => !grades.has(id));
+  if (ungraded.length > 0) throw new Error(`no grade for key ids: ${ungraded.join(", ")}`);
+  const idBySlot = new Map(Object.entries(key).map(([id, k]) => [`${k.arm}/${k.run}/${k.scenario}`, id]));
+  const slots: RunSlot[] = [];
+  const filled: string[] = [];
+  for (const arm of BAKEOFF_ARMS) {
+    for (let k = 1; k <= runs; k++) {
+      for (const scenario of scenarios) {
+        const slot = `${arm}/run-${k}/${scenario}`;
+        const id = idBySlot.get(slot);
+        if (id === undefined) {
+          filled.push(`${slot}: no transcript`);
+          slots.push({ arm, grade: null, inputTokens: null });
+          continue;
+        }
+        const entry = key[id];
+        const grade = grades.get(id)!;
+        if (!entry.hasSpec) filled.push(`${slot} (${id}): no spec, scored 0`);
+        slots.push({ arm, grade: entry.hasSpec ? grade : zeroChecks(grade), inputTokens: entry.inputTokens });
+      }
+    }
+  }
+  return { slots, filled };
 }
 
 const MARGIN = 0.3;

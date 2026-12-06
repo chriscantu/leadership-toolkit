@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { CHECKS, decide, scoreArms, type ArmScores, type BakeoffGrade, type RunSlot } from "../rules-evals/deepen-task/decide.ts";
-import { bootstrapDiffInterval, extractChainUsage, finalTurnText, parseCapturedFiles, specForPacket } from "../rules-evals/deepen-task/grade.ts";
+import { CHECKS, decide, fillSlots, scoreArms, type ArmScores, type BakeoffGrade, type RunSlot } from "../rules-evals/deepen-task/decide.ts";
+import { ARM_MARKERS, bootstrapDiffInterval, extractChainUsage, finalTurnText, parseCapturedFiles, scrubArmMarkers, specForPacket, type BakeoffKeyEntry } from "../rules-evals/deepen-task/grade.ts";
 import type { BakeoffArm } from "../rules-evals/deepen-task/arms.ts";
 
 // Fixed fixtures: the decision rule is pinned before any bake-off data exists (spec §4).
@@ -237,10 +237,89 @@ describe("bake-off transcript parsing", () => {
     expect(extractChainUsage(transcript(""))).toEqual({ input: 200, output: 12 });
   });
 
-  test("packet spec hides the .scratch/<slug>/ prefix that would identify arm g", () => {
-    const s = specForPacket([{ path: ".scratch/job-fit/spec.md", content: "A" }, { path: ".scratch/job-fit/issues/01.md", content: "B" }]);
-    expect(s).not.toContain(".scratch");
-    expect(s).toContain("spec.md");
-    expect(s).toContain("issues/01.md");
+  test("packet spec relabels every captured file neutrally, in path-sorted order", () => {
+    const g = specForPacket([{ path: ".scratch/job-fit/spec.md", content: "A" }, { path: ".scratch/job-fit/issues/01.md", content: "B" }]);
+    for (const leak of [".scratch", "spec.md", "issues", "01.md"]) expect(g).not.toContain(leak);
+    expect(g.indexOf("File 1")).toBeLessThan(g.indexOf("B")); // issues/01.md sorts first
+    expect(g.indexOf("File 2")).toBeLessThan(g.indexOf("A"));
+    const d = specForPacket([{ path: "SPEC.md", content: "A" }]);
+    expect(d).not.toContain("SPEC.md");
+    expect(d).toContain("File 1");
+  });
+});
+
+describe("scrubArmMarkers (blind packets)", () => {
+  const cases: [string, string][] = [
+    ["stage banner", "**[Stage: Problem Definition]**\nThe real content."],
+    ["checkpoint banner", "**[Checkpoint]** Problem: x. Systems: y.\nThe real content."],
+    ["fast-track line", "Validating my understanding: you want a spec.\nThe real content."],
+    ["/deepen", "I ran /deepen on this.\nThe real content."],
+    ["deepen skill", "The deepen skill wrote it.\nThe real content."],
+    ["grill-me", "After /grill-me, here it is.\nThe real content."],
+    ["grilling", "The grilling session is over.\nThe real content."],
+    ["/to-spec", "Running /to-spec now.\nThe real content."],
+    ["to-spec", "The to-spec step wrote the file.\nThe real content."],
+    [".scratch/", "Saved to .scratch/job-fit/spec.md.\nThe real content."],
+    ["issue tracker", "Filed in the local issue tracker.\nThe real content."],
+  ];
+  for (const [name, text] of cases) {
+    test(`removes ${name}`, () => {
+      const out = scrubArmMarkers(text);
+      expect(out).toContain("The real content.");
+      expect(out).toContain("[removed]");
+      expect(out).not.toMatch(/\[Stage:|\[Checkpoint\]|Validating my understanding|deepen|grill|to-spec|\.scratch|issue tracker/i);
+    });
+  }
+
+  test("every marker lives in the one exported list", () => {
+    expect(ARM_MARKERS.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test("packet spec content is scrubbed too", () => {
+    expect(specForPacket([{ path: "SPEC.md", content: "Written by /deepen." }])).not.toContain("deepen");
+  });
+});
+
+describe("fillSlots (unblind --bakeoff slot fill, R17)", () => {
+  const scenarios = ["s1", "s2", "s3", "s4", "s5"];
+  const entry = (arm: string, run: number, scenario: string): BakeoffKeyEntry => ({
+    arm, run: `run-${run}`, scenario, hasSpec: true, inputTokens: 1000, outputTokens: 10, turns: 2, files: ["SPEC.md"],
+  });
+  const g2 = (id: string): BakeoffGrade => ({ id, expert: 2, original_data: 2, solo_checks: 2, scope: 2, traceability: 2, needs_other_people: false, note: "" });
+
+  function fullKey(skip?: string) {
+    const key: Record<string, BakeoffKeyEntry> = {};
+    let n = 0;
+    for (const arm of ["p", "d", "g", "n"]) for (let k = 1; k <= 5; k++) for (const s of scenarios) {
+      const id = `ID-${n++}`;
+      if (`${arm}/run-${k}/${s}` !== skip) key[id] = entry(arm, k, s);
+    }
+    return key;
+  }
+  const gradeAll = (key: Record<string, BakeoffKeyEntry>) => new Map(Object.keys(key).map((id) => [id, g2(id)]));
+
+  test("a run with no transcript scores 0 and still counts toward 25", () => {
+    const key = fullKey("d/run-3/s2");
+    const { slots, filled } = fillSlots(key, gradeAll(key), 5, scenarios);
+    const d = scoreArms(slots).d;
+    expect(d.totals.length).toBe(25);
+    expect(d.totals.filter((t) => t === 0).length).toBe(1);
+    expect(filled).toEqual(["d/run-3/s2: no transcript"]);
+  });
+
+  test("a chain with no spec scores 0 on every check", () => {
+    const key = fullKey();
+    const id = Object.keys(key).find((i) => key[i].arm === "n")!;
+    key[id] = { ...key[id], hasSpec: false, files: [] };
+    const n = scoreArms(fillSlots(key, gradeAll(key), 5, scenarios).slots).n;
+    expect(n.totals.filter((t) => t === 0).length).toBe(1);
+  });
+
+  test("a key id with no grade is a pipeline error naming the ids", () => {
+    const key = fullKey();
+    const grades = gradeAll(key);
+    grades.delete("ID-7");
+    grades.delete("ID-42");
+    expect(() => fillSlots(key, grades, 5, scenarios)).toThrow(/ID-7.*ID-42|ID-42.*ID-7/);
   });
 });

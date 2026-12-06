@@ -11,14 +11,16 @@
  *
  * With --bakeoff it reads the bake-off chains (tests/results/deepen-bakeoff/<arm>/run-<k>/*.md,
  * or --root <dir>) and builds blind packets from each chain's captured spec plus its final
- * turn text. A chain with no captured file gets "(no spec produced)". It prints tokens,
+ * turn text, both scrubbed of arm markers (ARM_MARKERS in grade.ts), with files relabeled
+ * "File 1", "File 2"…; real paths stay in blind-key.json. A chain with no captured file
+ * gets "(no spec produced)". It prints tokens,
  * turns and the regex checks, which are diagnostics only and never feed the decision.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { ARMS, BAKEOFF_ARMS } from "./arms.ts";
 import { median as medianOf } from "./decide.ts";
-import { blindOrder, extractChainUsage, extractUsage, fenced, finalTurnText, parseCapturedFiles, specForPacket, type BakeoffKeyEntry, type Usage } from "./grade.ts";
+import { blindOrder, extractChainUsage, extractUsage, fenced, finalTurnText, parseCapturedFiles, scrubArmMarkers, specForPacket, type BakeoffKeyEntry, type Usage } from "./grade.ts";
 
 const repo = resolve(dirname(import.meta.path), "../..");
 const root = join(repo, "tests/results/deepen-task");
@@ -98,7 +100,8 @@ function summarizeBakeoff(bakeRoot: string): void {
           turns: Number(md.match(/^turns_run: (\d+)\//m)?.[1] ?? 0),
           diagnostic: assertionLines(section(md, "## Assertions (diagnostic)", "\n## ")),
           spec: specForPacket(files),
-          finalText: dedupe(finalTurnText(md)),
+          finalText: scrubArmMarkers(dedupe(finalTurnText(md))),
+          files: files.map((f) => f.path),
           chainFailure: md.match(/^chain_failure: (.*)$/m)?.[1] ?? null,
         });
       }
@@ -132,7 +135,7 @@ function summarizeBakeoff(bakeRoot: string): void {
     const items = blindOrder(chains.filter((c) => c.scenario === s), seed + scenarios.indexOf(s));
     const body = items.map((c, i) => {
       const id = `${s.slice(0, 3).toUpperCase()}-${String(i + 1).padStart(2, "0")}`;
-      key[id] = { arm: c.arm, run: c.run, scenario: s, hasSpec: c.hasSpec, inputTokens: c.inputTokens, outputTokens: c.outputTokens, turns: c.turns };
+      key[id] = { arm: c.arm, run: c.run, scenario: s, hasSpec: c.hasSpec, inputTokens: c.inputTokens, outputTokens: c.outputTokens, turns: c.turns, files: c.files };
       return `## ${id}\n\n### Spec\n\n${c.spec}\n\n### Final reply\n\n${fenced(c.finalText)}\n`;
     });
     writeFileSync(join(blindDir, `${s}.md`), `# Blind packet: ${s}\n\nGrade each entry with GRADER.md.\n\n${body.join("\n---\n\n")}`);
