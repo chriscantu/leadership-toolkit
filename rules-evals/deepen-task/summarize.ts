@@ -8,11 +8,17 @@
  *
  * Usage: bun run rules-evals/deepen-task/summarize.ts [--seed 20261206]
  * Writes: tests/results/deepen-task/summary.json, blind/<scenario>.md, blind-key.json (kept outside blind/)
+ *
+ * With --bakeoff it reads the bake-off chains (tests/results/deepen-bakeoff/<arm>/run-<k>/*.md,
+ * or --root <dir>) and builds blind packets from each chain's captured spec plus its final
+ * turn text. A chain with no captured file gets "(no spec produced)". It prints tokens,
+ * turns and the regex checks, which are diagnostics only and never feed the decision.
  */
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { ARMS } from "./arms.ts";
-import { blindOrder, extractUsage, type Usage } from "./grade.ts";
+import { ARMS, BAKEOFF_ARMS } from "./arms.ts";
+import { median as medianOf } from "./decide.ts";
+import { blindOrder, extractChainUsage, extractUsage, fenced, finalTurnText, parseCapturedFiles, specForPacket, type BakeoffKeyEntry, type Usage } from "./grade.ts";
 
 const repo = resolve(dirname(import.meta.path), "../..");
 const root = join(repo, "tests/results/deepen-task");
@@ -69,6 +75,77 @@ function parse(arm: string, run: string, file: string): Row {
     usage: extractUsage(md),
     plan: dedupe(section(md, "## Final text", "\n## Metadata")),
   };
+}
+
+function summarizeBakeoff(bakeRoot: string): void {
+  type Chain = BakeoffKeyEntry & { diagnostic: { ok: boolean; description: string }[]; spec: string; finalText: string; chainFailure: string | null };
+  const chains: Chain[] = [];
+  for (const arm of BAKEOFF_ARMS) {
+    const armDir = join(bakeRoot, arm);
+    if (!existsSync(armDir)) continue;
+    for (const run of readdirSync(armDir).filter((r) => r.startsWith("run-")).sort()) {
+      for (const f of readdirSync(join(armDir, run)).filter((f) => f.endsWith(".md"))) {
+        const md = readFileSync(join(armDir, run, f), "utf8");
+        const files = parseCapturedFiles(md);
+        const usage = extractChainUsage(md);
+        chains.push({
+          arm,
+          run,
+          scenario: f.replace(`deepen-bakeoff-${arm}-`, "").replace(/-v2-.*$/, ""),
+          hasSpec: files.length > 0,
+          inputTokens: usage?.input ?? null,
+          outputTokens: usage?.output ?? null,
+          turns: Number(md.match(/^turns_run: (\d+)\//m)?.[1] ?? 0),
+          diagnostic: assertionLines(section(md, "## Assertions (diagnostic)", "\n## ")),
+          spec: specForPacket(files),
+          finalText: dedupe(finalTurnText(md)),
+          chainFailure: md.match(/^chain_failure: (.*)$/m)?.[1] ?? null,
+        });
+      }
+    }
+  }
+  const scenarios = [...new Set(chains.map((c) => c.scenario))].sort();
+  const known = (xs: (number | null)[]) => xs.filter((x): x is number => x !== null);
+
+  console.log("Chains per arm (spec captured / chains; chain failures; median turns; median input / output tokens summed over turns)\n");
+  for (const arm of BAKEOFF_ARMS) {
+    const cs = chains.filter((c) => c.arm === arm);
+    console.log(
+      `${arm}: spec ${cs.filter((c) => c.hasSpec).length}/${cs.length}; failures ${cs.filter((c) => c.chainFailure).length}; ` +
+        `turns ${medianOf(cs.map((c) => c.turns))}; input ${medianOf(known(cs.map((c) => c.inputTokens)))}; output ${medianOf(known(cs.map((c) => c.outputTokens)))}`,
+    );
+  }
+  console.log("\nRegex checks (DIAGNOSTIC ONLY, not used by decide): passing checks / checks\n");
+  console.log(["scenario", ...BAKEOFF_ARMS].join(" | "));
+  for (const s of scenarios) {
+    const cells = BAKEOFF_ARMS.map((a) => {
+      const ds = chains.filter((c) => c.arm === a && c.scenario === s).flatMap((c) => c.diagnostic);
+      return `${ds.filter((d) => d.ok).length}/${ds.length}`;
+    });
+    console.log([s, ...cells].join(" | "));
+  }
+
+  const blindDir = join(bakeRoot, "blind");
+  mkdirSync(blindDir, { recursive: true });
+  const key: Record<string, BakeoffKeyEntry> = {};
+  for (const s of scenarios) {
+    const items = blindOrder(chains.filter((c) => c.scenario === s), seed + scenarios.indexOf(s));
+    const body = items.map((c, i) => {
+      const id = `${s.slice(0, 3).toUpperCase()}-${String(i + 1).padStart(2, "0")}`;
+      key[id] = { arm: c.arm, run: c.run, scenario: s, hasSpec: c.hasSpec, inputTokens: c.inputTokens, outputTokens: c.outputTokens, turns: c.turns };
+      return `## ${id}\n\n### Spec\n\n${c.spec}\n\n### Final reply\n\n${fenced(c.finalText)}\n`;
+    });
+    writeFileSync(join(blindDir, `${s}.md`), `# Blind packet: ${s}\n\nGrade each entry with GRADER.md.\n\n${body.join("\n---\n\n")}`);
+  }
+  writeFileSync(join(bakeRoot, "blind-key.json"), JSON.stringify(key, null, 2));
+  writeFileSync(join(bakeRoot, "summary.json"), JSON.stringify({ seed, chains: chains.map(({ spec, finalText, ...c }) => c) }, null, 2));
+  console.log(`\nwrote ${chains.length} chains; blind packets in ${blindDir}`);
+}
+
+if (process.argv.includes("--bakeoff")) {
+  const rootArg = process.argv.indexOf("--root");
+  summarizeBakeoff(rootArg >= 0 ? resolve(process.argv[rootArg + 1]) : join(repo, "tests/results/deepen-bakeoff"));
+  process.exit(0);
 }
 
 const rows: Row[] = [];
