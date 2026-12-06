@@ -249,27 +249,57 @@ describe("bake-off transcript parsing", () => {
 });
 
 describe("scrubArmMarkers (blind packets)", () => {
-  const cases: [string, string][] = [
-    ["stage banner", "**[Stage: Problem Definition]**\nThe real content."],
-    ["checkpoint banner", "**[Checkpoint]** Problem: x. Systems: y.\nThe real content."],
-    ["fast-track line", "Validating my understanding: you want a spec.\nThe real content."],
-    ["/deepen", "I ran /deepen on this.\nThe real content."],
-    ["deepen skill", "The deepen skill wrote it.\nThe real content."],
-    ["grill-me", "After /grill-me, here it is.\nThe real content."],
-    ["grilling", "The grilling session is over.\nThe real content."],
-    ["/to-spec", "Running /to-spec now.\nThe real content."],
-    ["to-spec", "The to-spec step wrote the file.\nThe real content."],
-    [".scratch/", "Saved to .scratch/job-fit/spec.md.\nThe real content."],
-    ["issue tracker", "Filed in the local issue tracker.\nThe real content."],
+  // Each arm's own markers, in the forms a reply uses: slash, backticks, "<name> skill", paths.
+  const cases: [string, string, RegExp][] = [
+    // Arm p: the planning pipeline (R21).
+    ["stage banner", "**[Stage: Problem Definition]**\nThe real content.", /\[Stage:/],
+    ["checkpoint banner", "**[Checkpoint]** Problem: x. Systems: y.\nThe real content.", /\[Checkpoint\]/],
+    ["fast-track line", "Validating my understanding: you want a spec.\nThe real content.", /Validating my understanding/],
+    ["/define-the-problem", "I ran /define-the-problem first.\nThe real content.", /define-the-problem/],
+    ["`systems-analysis`", "Then `systems-analysis` ran.\nThe real content.", /systems-analysis/],
+    ["fat-marker-sketch skill", "The fat-marker-sketch skill drew it.\nThe real content.", /fat-marker-sketch/],
+    ["fat marker sketch", "Here is the fat marker sketch.\nThe real content.", /fat marker sketch/i],
+    ["DTP", "DTP is done.\nThe real content.", /\bDTP\b/],
+    ["superpowers:brainstorming", "Invoking superpowers:brainstorming now.\nThe real content.", /brainstorming/],
+    ["brainstorming skill", "The brainstorming skill proposed three options.\nThe real content.", /brainstorming/],
+    ["`brainstorming`", "Per `brainstorming`, pick one.\nThe real content.", /brainstorming/],
+    ["Problem Definition", "Problem Definition is complete.\nThe real content.", /Problem Definition/i],
+    ["Systems Analysis", "In Systems Analysis I found two risks.\nThe real content.", /Systems Analysis/i],
+    ["Solution Design", "Moving to Solution Design.\nThe real content.", /Solution Design/i],
+    ["docs/superpowers/ path", "Saved to docs/superpowers/specs/2026-12-06-fit-design.md.\nThe real content.", /superpowers|design\.md/],
+    // Arm d.
+    ["/deepen", "I ran /deepen on this.\nThe real content.", /deepen/],
+    ["deepen skill", "The deepen skill wrote it.\nThe real content.", /deepen/],
+    ["`deepen`", "Use `deepen` again later.\nThe real content.", /deepen/],
+    // Arm g.
+    ["/grill-me", "After /grill-me, here it is.\nThe real content.", /grill/],
+    ["grill-me", "The grill-me round is over.\nThe real content.", /grill/],
+    ["grilling skill", "The grilling skill is done.\nThe real content.", /grill/],
+    ["/to-spec", "Running /to-spec now.\nThe real content.", /to-spec/],
+    ["to-spec", "The to-spec step wrote the file.\nThe real content.", /to-spec/],
+    [".scratch/", "Saved to .scratch/job-fit/spec.md.\nThe real content.", /\.scratch/],
+    ["issue-tracker doc", "See docs/agents/issue-tracker.md.\nThe real content.", /issue-tracker|docs\/agents/],
   ];
-  for (const [name, text] of cases) {
+  for (const [name, text, leak] of cases) {
     test(`removes ${name}`, () => {
       const out = scrubArmMarkers(text);
       expect(out).toContain("The real content.");
       expect(out).toContain("[removed]");
-      expect(out).not.toMatch(/\[Stage:|\[Checkpoint\]|Validating my understanding|deepen|grill|to-spec|\.scratch|issue tracker/i);
+      expect(out).not.toMatch(leak);
     });
   }
+
+  test("ordinary English that shares a word with a skill name survives", () => {
+    for (const text of [
+      "We should deepen the analysis before launch.",
+      "Add an issue tracker field to each task.",
+      "Brainstorming with yourself is fine.",
+      "The grilling question list is short.",
+      "Then deepen the test corpus.",
+    ]) {
+      expect(scrubArmMarkers(text)).toBe(text);
+    }
+  });
 
   test("removes spec file names: SPEC.md, spec.md, issues/<name> (R18)", () => {
     for (const text of ["Wrote SPEC.md.", "Wrote spec.md to disk.", "Wrote issues/01-classifier.md and issues/02-baseline.md."]) {

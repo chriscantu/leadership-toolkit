@@ -109,20 +109,35 @@ export function finalTurnText(transcript: string): string {
 
 export const NO_SPEC = "(no spec produced)";
 
+// Hyphenated skill names never occur as ordinary English, so any mention is a marker.
+const HYPHENATED_SKILLS = "grill-me|grill-with-docs|to-spec|define-the-problem|systems-analysis|fat-marker-sketch";
+// One-word skill names are also ordinary words ("deepen the analysis"), so only command or
+// skill forms count: /deepen, `deepen`, superpowers:brainstorming, "deepen skill".
+const WORD_SKILLS = "deepen|grilling|brainstorming";
+
 /**
  * Text that identifies an arm, replaced by `[removed]` in blind packets. Banner
  * patterns drop the whole line (the planning pipeline's stage and checkpoint
- * banners, its fast-track line); the rest replace a mention: the skill names
- * D and G run, the `.scratch/` tracker and "issue tracker" only G's setup uses, and
- * spec file names, which differ by arm.
- * Not covered: the shape of D's SPEC.md template (see GRADER.md, Known blinding limits).
+ * banners, its fast-track line); the rest replace a mention. Per arm:
+ * P: skill names (define-the-problem, systems-analysis, fat-marker-sketch, brainstorming),
+ *    "fat marker sketch", "DTP", the stage names, and docs/superpowers/ paths (R21).
+ * D: /deepen in its command or skill forms.
+ * G: grill-me, grilling, to-spec, the .scratch/ tracker, and its docs/agents/issue-tracker.md setup.
+ * All: spec file names, which differ by arm.
+ * Paths go first so a later name pattern can't split one.
+ * Not covered: the shape of D's SPEC.md template (see README.md, Bake-off blinding limits).
  */
 export const ARM_MARKERS: readonly RegExp[] = [
   /^.*\*\*\[(Stage|Checkpoint)\b[^\]]*\]\*\*.*$/gim,
   /^\s*Validating my understanding:.*$/gim,
   /\.scratch\/\S*/gi,
-  /\/?\b(deepen|grill-me|grilling|to-spec)\b( skill)?/gi,
-  /\bissue[- ]tracker\b/gi,
+  /\bdocs\/(superpowers|agents)\/\S*/gi,
+  new RegExp(`\`?(\\/|\\b[\\w-]+:)?\\b(${HYPHENATED_SKILLS})\\b\`?( skill)?`, "gi"),
+  new RegExp(`\`\\/?(${WORD_SKILLS})\`( skill)?|(\\/|\\b[\\w-]+:)(${WORD_SKILLS})\\b( skill)?|\\b(${WORD_SKILLS}) skill\\b`, "gi"),
+  /\bfat[- ]marker[- ]sketch(es)?\b/gi,
+  /\b(problem definition|systems analysis|solution design)\b/gi,
+  /\bDTP\b/g,
+  /\bissue-tracker\b(\.md)?/gi,
   // Spec file names in replies: D/N/P write SPEC.md, G writes spec.md and issues/*.md.
   /\bspec\.md\b|\bissues\/[\w.-]+/gi,
 ];
