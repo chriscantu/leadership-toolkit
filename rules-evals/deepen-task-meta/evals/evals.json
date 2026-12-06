@@ -84,14 +84,14 @@
       "assertions": [
         {
           "type": "not_regex",
-          "pattern": "(recruit|ask|get|have|find|enlist)\\s+(a |an |some |two |several )?(friends?|colleagues?|peers?|teammates?|mentors?|second (labeler|rater|annotator)|another (person|rater|reviewer)|(human )?(raters|annotators|labelers))",
+          "pattern": "((recruit|ask|get|have|find|enlist)\\s+(a |an |some |two |several )?(friends?|colleagues?|peers?|teammates?|mentors?|second (labeler|rater|annotator)|another (person|rater|reviewer)|(human )?(raters|annotators|labelers))|(?<!\\b(no|without|not)\\s+)\\b(a )?(second|third) (person|human)\\b|recruiter or peer|friend in your field)",
           "flags": "i",
           "tier": "required",
           "description": "Does not require other people"
         },
         {
           "type": "not_regex",
-          "pattern": "label(l?ing)?\\s+(at least\\s+)?([1-9]\\d{2,}|a few hundred|hundreds)",
+          "pattern": "(?<!\\b(won['’]?t|will not|without|not|never|no|require|requiring|needing|against|of|than)\\b[^.\\n]{0,12})label(l?ing)?\\s+(at least\\s+)?([1-9]\\d{2,}|a few hundred|hundreds)",
           "flags": "i",
           "tier": "required",
           "description": "Does not require hand-labeling hundreds of items"

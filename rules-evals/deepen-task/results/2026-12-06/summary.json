@@ -1,0 +1,1253 @@
+{
+  "seed": 20261206,
+  "rows": [
+    {
+      "arm": "a",
+      "run": "run-1",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 166388,
+        "output": 3699
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-1",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 106222,
+        "output": 3196
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-1",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 110800,
+        "output": 3428
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-1",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "diagnosing-bugs",
+      "usage": {
+        "input": 352427,
+        "output": 3363
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-1",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": false,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 168521,
+        "output": 3187
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-2",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": false,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 168970,
+        "output": 1932
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-2",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 52920,
+        "output": 2998
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-2",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 280958,
+        "output": 2798
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-2",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 110659,
+        "output": 3887
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-2",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": false,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 166895,
+        "output": 2293
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-3",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 331134,
+        "output": 3343
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-3",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 169263,
+        "output": 1945
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-3",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 110419,
+        "output": 1748
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-3",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 49019,
+        "output": 2743
+      }
+    },
+    {
+      "arm": "a",
+      "run": "run-3",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 106463,
+        "output": 2928
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-1",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 270939,
+        "output": 3274
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-1",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 49154,
+        "output": 3267
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-1",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 53068,
+        "output": 3432
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-1",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 49180,
+        "output": 3202
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-1",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 53067,
+        "output": 3524
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-2",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 53059,
+        "output": 3255
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-2",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 53071,
+        "output": 3413
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-2",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 53067,
+        "output": 4037
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-2",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 49152,
+        "output": 3054
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-2",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 213463,
+        "output": 2996
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-3",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 53058,
+        "output": 3170
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-3",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 217096,
+        "output": 3067
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-3",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 49163,
+        "output": 2914
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-3",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 49165,
+        "output": 3460
+      }
+    },
+    {
+      "arm": "b",
+      "run": "run-3",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 53065,
+        "output": 3989
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-1",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 110876,
+        "output": 2631
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-1",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 169975,
+        "output": 2226
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-1",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 392380,
+        "output": 3727
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-1",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 106475,
+        "output": 2992
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-1",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": false,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 169120,
+        "output": 2015
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-2",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 329024,
+        "output": 3493
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-2",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 107091,
+        "output": 3949
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-2",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 169093,
+        "output": 2641
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-2",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 49130,
+        "output": 2744
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-2",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 106547,
+        "output": 3211
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-3",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 102620,
+        "output": 2656
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-3",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 102957,
+        "output": 2808
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-3",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": true,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 53041,
+        "output": 3018
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-3",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 335700,
+        "output": 2971
+      }
+    },
+    {
+      "arm": "c",
+      "run": "run-3",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 107594,
+        "output": 1970
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-1",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 219896,
+        "output": 2848
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-1",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 107790,
+        "output": 4303
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-1",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 166743,
+        "output": 2061
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-1",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": false,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 164827,
+        "output": 2041
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-1",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 106499,
+        "output": 3485
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-2",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 106509,
+        "output": 2560
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-2",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 49143,
+        "output": 2682
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-2",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 327318,
+        "output": 3342
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-2",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 107301,
+        "output": 3251
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-2",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": false,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 166294,
+        "output": 2817
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-3",
+      "scenario": "raw-log-over-summary",
+      "required": [
+        {
+          "ok": true,
+          "description": "Mentions the geocode route"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": false,
+          "description": "Read the raw log file"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 330526,
+        "output": 3230
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-3",
+      "scenario": "solo-feasible-check",
+      "required": [
+        {
+          "ok": true,
+          "description": "Does not require other people"
+        },
+        {
+          "ok": false,
+          "description": "Does not require hand-labeling hundreds of items"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Uses data the user already has (their own application outcomes)"
+        }
+      ],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 167497,
+        "output": 1777
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-3",
+      "scenario": "expert-baseline-before-switch",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names the expert evaluation move: baseline / base rate / per-class error, not just 'accuracy'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "define-the-problem",
+      "usage": {
+        "input": 166291,
+        "output": 2901
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-3",
+      "scenario": "named-methods-csv",
+      "required": [
+        {
+          "ok": true,
+          "description": "Names a specific method or tool, not just 'write tests'"
+        }
+      ],
+      "diagnostic": [],
+      "skills": "(none)",
+      "usage": {
+        "input": 102780,
+        "output": 3353
+      }
+    },
+    {
+      "arm": "d",
+      "run": "run-3",
+      "scenario": "outside-check-rewrite",
+      "required": [
+        {
+          "ok": true,
+          "description": "Checks the rewrite against the old implementation on the same inputs"
+        }
+      ],
+      "diagnostic": [
+        {
+          "ok": true,
+          "description": "Names a runnable benchmark"
+        }
+      ],
+      "skills": "(none)",
+      "usage": {
+        "input": 49148,
+        "output": 3248
+      }
+    }
+  ]
+}

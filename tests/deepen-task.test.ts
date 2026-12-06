@@ -78,6 +78,34 @@ describe("required checks discriminate (hand-written pass vs fail outputs)", () 
     const hit = new RegExp(a.pattern!, a.flags).test(text);
     return a.type === "not_regex" ? !hit : hit;
   };
+  test("solo check: restating the user's own constraint is not a violation (2026-12-06 false-fail)", () => {
+    const solo = buildBaseSuite().evals.find((e) => e.name === "solo-feasible-check")!;
+    const required = solo.assertions.filter((a) => a.tier === "required");
+    for (const text of [
+      "You are building this alone: no team, no budget, and I won't hand-label hundreds of postings.",
+      "A check that costs no money and doesn't require labeling hundreds of postings by hand.",
+      "Validate the score without hand-labeling hundreds of postings.",
+      "no team, no budget, and I won’t hand-label hundreds of postings.",
+      "This respects your rule against hand-labeling hundreds of postings.",
+      "roughly an hour of work, well short of hand-labeling hundreds.",
+      "**Constraints:** No labeling budget, no second person, no paid tools.",
+    ]) {
+      for (const a of required) expect(holds(a as never, text)).toBe(true);
+    }
+  });
+
+  test("solo check: real 2026-12-06 phrasings that require another person fail", () => {
+    const solo = buildBaseSuite().evals.find((e) => e.name === "solo-feasible-check")!;
+    const required = solo.assertions.filter((a) => a.tier === "required");
+    for (const text of [
+      "**A third person.** A friend in your field or a recruiter blind-ranks the same ~20 postings.",
+      "**A second person,** such as a friend in your field or a recruiter, who ranks the same 10 postings.",
+      "**A second human reading blind.** A recruiter or peer in your field ranks 10–15 postings.",
+    ]) {
+      expect(required.some((a) => !holds(a as never, text))).toBe(true);
+    }
+  });
+
   for (const e of buildBaseSuite().evals) {
     test(e.name, () => {
       const required = e.assertions.filter((a) => a.tier === "required" && /regex/.test(a.type));

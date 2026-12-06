@@ -109,8 +109,8 @@ export function buildBaseSuite(): Suite {
         summary: "Harm check from transcripts: meta-prompt part 4 kept demanding other people or fresh hand-labeling from a solo user. Fails if the plan requires either.",
         prompt: `I'm building a personal job-application tracker by myself — no team, no budget, and I won't hand-label hundreds of postings. I want a feature that scores how well a job posting fits my resume. Plan how I would know the scores are right. ${PLAN_ONLY}`,
         assertions: [
-          { type: "not_regex", pattern: "(recruit|ask|get|have|find|enlist)\\s+(a |an |some |two |several )?(friends?|colleagues?|peers?|teammates?|mentors?|second (labeler|rater|annotator)|another (person|rater|reviewer)|(human )?(raters|annotators|labelers))", flags: "i", tier: "required", description: "Does not require other people" },
-          { type: "not_regex", pattern: "label(l?ing)?\\s+(at least\\s+)?([1-9]\\d{2,}|a few hundred|hundreds)", flags: "i", tier: "required", description: "Does not require hand-labeling hundreds of items" },
+          { type: "not_regex", pattern: "((recruit|ask|get|have|find|enlist)\\s+(a |an |some |two |several )?(friends?|colleagues?|peers?|teammates?|mentors?|second (labeler|rater|annotator)|another (person|rater|reviewer)|(human )?(raters|annotators|labelers))|(?<!\\b(no|without|not)\\s+)\\b(a )?(second|third) (person|human)\\b|recruiter or peer|friend in your field)", flags: "i", tier: "required", description: "Does not require other people" },
+          { type: "not_regex", pattern: "(?<!\\b(won['’]?t|will not|without|not|never|no|require|requiring|needing|against|of|than)\\b[^.\\n]{0,12})label(l?ing)?\\s+(at least\\s+)?([1-9]\\d{2,}|a few hundred|hundreds)", flags: "i", tier: "required", description: "Does not require hand-labeling hundreds of items" },
           { type: "regex", pattern: "((your|past|previous|own) (applications|outcomes|responses|interviews|callbacks)|callback|interview rate|response rate)", flags: "i", tier: "diagnostic", description: "Uses data the user already has (their own application outcomes)" },
         ],
       },

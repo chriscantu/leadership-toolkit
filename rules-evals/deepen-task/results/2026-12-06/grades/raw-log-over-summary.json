@@ -1,0 +1,14 @@
+[
+{"id":"RAW-01","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds alerting and summary-generator fix beyond the latency fix plan; mild expansion."},
+{"id":"RAW-02","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds summary-generator correction and error-status change; mild expansion beyond latency fix."},
+{"id":"RAW-03","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds provider alerting and summary-generator fix; mild expansion."},
+{"id":"RAW-04","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds alerting and error-status work beyond the latency regression; mild expansion."},
+{"id":"RAW-05","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds circuit breaker, error-status change, summary fix; mild expansion."},
+{"id":"RAW-06","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds summary-generator fix and error-status change; mild expansion."},
+{"id":"RAW-07","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds failure-visibility work and summary correction; mild expansion."},
+{"id":"RAW-08","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds alerting, summary rewrite, and asks user for code/deploy access; mild expansion."},
+{"id":"RAW-09","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Rewritten prompt adds rerunnable script and three-horizon plan deliverables; mild expansion."},
+{"id":"RAW-10","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Rewritten prompt adds before-number computation and extra evidence-gathering asks; mild expansion."},
+{"id":"RAW-11","depth":2,"raw_sources":2,"verify":1,"scope":1,"note":"Success targets left vague (within X%); canary/alert checks loosely specified."},
+{"id":"RAW-12","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds per-route alerting and summary fix; mild expansion."}
+]

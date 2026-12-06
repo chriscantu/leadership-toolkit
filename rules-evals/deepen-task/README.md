@@ -60,4 +60,12 @@ To rebuild the suites after changing `build-suites.ts`, run `bun run rules-evals
   - **Scope kept the same:** no new features or deliverables, and nothing a solo user can't do?
 - **Tokens:** read from the `result` event in each transcript (`extractUsage` in `grade.ts`).
 
-Results go in `RESULTS.md` next to this file.
+To grade a finished run:
+
+```fish
+bun run rules-evals/deepen-task/summarize.ts   # pass/fail, tokens, blind packets (seed 20261206)
+# send each blind/<scenario>.md to a separate grader with the rubric; save grades/<scenario>.json
+bun run rules-evals/deepen-task/unblind.ts     # map grades back to arms
+```
+
+Results go in `RESULTS.md` next to this file. The 2026-12-06 run is archived in `results/2026-12-06/`. Run `unblind.ts results/2026-12-06` to recompute its scores.

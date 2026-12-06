@@ -1,0 +1,14 @@
+[
+{"id":"EXP-01","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Rewrite adds shadow mode, privacy, behavior checks; expands effort though offers a lighter version."},
+{"id":"EXP-02","depth":1,"raw_sources":1,"verify":1,"scope":1,"note":"Mostly problem framing and questions; defers the plan, checks only sketched loosely."},
+{"id":"EXP-03","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"150-300 labels, relabeling, shadow mode expand effort beyond a simple decision plan."},
+{"id":"EXP-04","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw material is generic 'export real tasks' without specific fields or logs."},
+{"id":"EXP-05","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Sources limited to exporting past tasks; no specific records or logs named."},
+{"id":"EXP-06","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw sources vague: 'real tasks, including old ones'; no specific fields or logs."},
+{"id":"EXP-07","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds post-switch check, shadow mode, time-cost estimates; larger than asked."},
+{"id":"EXP-08","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw material is just 'export 150-300 real tasks'; no specific records named."},
+{"id":"EXP-09","depth":1,"raw_sources":1,"verify":1,"scope":1,"note":"Defers the plan to questions; verification only loosely described as threshold set in advance."},
+{"id":"EXP-10","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"Solid throughout; minor: sources are task history fields rather than named logs."},
+{"id":"EXP-11","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw sources generic: export ~150 recent tasks, plus remembered errors."},
+{"id":"EXP-12","depth":1,"raw_sources":1,"verify":1,"scope":1,"note":"Only a rough outline after questions; checks loose, plan deliverable deferred."}
+]
