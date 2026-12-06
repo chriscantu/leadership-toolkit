@@ -273,6 +273,7 @@ describe("bake-off arms", () => {
       "grilling/SKILL.md": "692b3210bcb2cfc964038c543634898fd20fe0ae",
       "grill-me/SKILL.md": "3947ff9c4ad980d14fc07fccbf659d47c114e81d",
       "issue-tracker-local.md": "0209a19af92c9c485cf3acc3d9e253171517ea17",
+      "triage-labels.md": "5276464244857a3cc29890ff4a978a197b21f3fc",
       LICENSE: "f1dd2c09108dde1a5f56097cee8461b3ea834499",
     };
     const blobSha = (bytes: Buffer) =>
@@ -308,6 +309,8 @@ describe("grading helpers", () => {
   });
 });
 
+const SPEC_FILES = ["SPEC.md", "issues/*.md"];
+
 describe("bake-off suites", () => {
   const prefix: Record<string, string> = {
     p: "",
@@ -334,7 +337,6 @@ describe("bake-off suites", () => {
         expect(e.turns[0].prompt.startsWith(prefix[arm])).toBe(true);
         expect(e.turns[0].prompt.endsWith(ending)).toBe(true);
         expect(e.turns[0].prompt).not.toContain("Plan only");
-        expect(e.capture_files).toEqual(["SPEC.md", "issues/*.md"]);
       }
     }
   });
@@ -350,7 +352,9 @@ describe("bake-off suites", () => {
     expect(REPEAT_PROMPT).toBe("Accept your recommended answers; use your judgment for anything else. Write the spec now.");
     for (const arm of BAKEOFF_ARMS) {
       for (const e of buildBakeoffSuite(arm).evals as any[]) {
-        expect(e.repeat_until).toEqual({ files: ["SPEC.md", "issues/*.md"], prompt: REPEAT_PROMPT, max_turns: 5 });
+        const files = arm === "g" ? [...SPEC_FILES, ".scratch/*/spec.md", ".scratch/*/issues/*.md"] : SPEC_FILES;
+        expect(e.repeat_until).toEqual({ files, prompt: REPEAT_PROMPT, max_turns: 5 });
+        expect(e.capture_files).toEqual(files);
       }
     }
   });
@@ -364,31 +368,46 @@ describe("bake-off suites", () => {
     }
   });
 
-  test("only arm g seeds docs/agents/issue-tracker.md, byte-identical to the vendored copy", () => {
-    const vendored = readFileSync(join(repo, "rules-evals/deepen-task/arms/pocock/issue-tracker-local.md"), "utf8");
+  test("only arm g seeds the Pocock setup (AGENTS.md block, issue-tracker, triage-labels), byte-identical to vendored copies", () => {
+    const vend = (f: string) => readFileSync(join(repo, "rules-evals/deepen-task/arms/pocock", f), "utf8");
+    const seeded = ["AGENTS.md", "docs/agents/issue-tracker.md", "docs/agents/triage-labels.md"];
     for (const arm of BAKEOFF_ARMS) {
       for (const [i, e] of buildBakeoffSuite(arm).evals.entries()) {
-        const decoy = e.scratch_decoy?.["docs/agents/issue-tracker.md"];
-        expect(decoy).toBe(arm === "g" ? vendored : undefined);
-        for (const [k, v] of Object.entries(base.evals[i].scratch_decoy ?? {})) expect(e.scratch_decoy?.[k]).toBe(v);
+        const d = e.scratch_decoy ?? {};
+        if (arm !== "g") {
+          for (const f of seeded) expect(d[f]).toBeUndefined();
+        } else {
+          expect(d["docs/agents/issue-tracker.md"]).toBe(vend("issue-tracker-local.md"));
+          expect(d["docs/agents/triage-labels.md"]).toBe(vend("triage-labels.md"));
+          expect(d["AGENTS.md"]).toContain("## Agent skills");
+          expect(d["AGENTS.md"]).toContain("`docs/agents/issue-tracker.md`");
+          expect(d["AGENTS.md"]).toContain("`docs/agents/triage-labels.md`");
+        }
+        for (const [k, v] of Object.entries(base.evals[i].scratch_decoy ?? {})) expect(d[k]).toBe(v);
       }
     }
   });
 
-  test("assertions sit on the last scripted turn: old checks diagnostic, plus one required Write check", () => {
+  // Bake-off suites are exempt from "every scenario has a required assertion" for p/d/n:
+  // repeat turns carry no assertions and the spec may land after the last scripted turn,
+  // so a Write check there would false-fail. Those arms are decided by blind grading of
+  // captured specs. Only g, whose last scripted turn is /to-spec, keeps a required check.
+  test("assertions sit on the last scripted turn; Write check is required for g only", () => {
     for (const arm of BAKEOFF_ARMS) {
       for (const [i, e] of (buildBakeoffSuite(arm).evals as any[]).entries()) {
         const last = e.turns.at(-1).assertions;
-        const required = last.filter((a: any) => a.tier === "required");
-        expect(required).toHaveLength(1);
-        expect(required[0].type).toBe("tool_called");
-        expect(required[0].tools).toEqual(["Write"]);
+        const write = last.filter((a: any) => a.type === "tool_called");
+        expect(write).toHaveLength(1);
+        expect(write[0].tools).toEqual(["Write"]);
+        expect(write[0].tier).toBe(arm === "g" ? "required" : "diagnostic");
         const old = base.evals[i].assertions;
         expect(last.filter((a: any) => a.type !== "tool_called")).toEqual(old.map((a) => ({ ...a, tier: "diagnostic" })));
         for (const t of e.turns.slice(0, -1)) {
           expect(t.assertions.length).toBeGreaterThan(0);
           expect(t.assertions.every((a: any) => a.tier === "diagnostic")).toBe(true);
         }
+        const requiredCount = e.turns.flatMap((t: any) => t.assertions).filter((a: any) => a.tier === "required").length;
+        expect(requiredCount).toBe(arm === "g" ? 1 : 0);
       }
     }
   });
