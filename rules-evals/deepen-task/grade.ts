@@ -113,7 +113,8 @@ export const NO_SPEC = "(no spec produced)";
  * Text that identifies an arm, replaced by `[removed]` in blind packets. Banner
  * patterns drop the whole line (the planning pipeline's stage and checkpoint
  * banners, its fast-track line); the rest replace a mention: the skill names
- * D and G run, and the `.scratch/` tracker and "issue tracker" only G's setup uses.
+ * D and G run, the `.scratch/` tracker and "issue tracker" only G's setup uses, and
+ * spec file names, which differ by arm.
  * Not covered: the shape of D's SPEC.md template (see GRADER.md, Known blinding limits).
  */
 export const ARM_MARKERS: readonly RegExp[] = [
@@ -122,6 +123,8 @@ export const ARM_MARKERS: readonly RegExp[] = [
   /\.scratch\/\S*/gi,
   /\/?\b(deepen|grill-me|grilling|to-spec)\b( skill)?/gi,
   /\bissue[- ]tracker\b/gi,
+  // Spec file names in replies: D/N/P write SPEC.md, G writes spec.md and issues/*.md.
+  /\bspec\.md\b|\bissues\/[\w.-]+/gi,
 ];
 
 export function scrubArmMarkers(text: string): string {

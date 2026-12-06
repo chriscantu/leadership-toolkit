@@ -271,6 +271,19 @@ describe("scrubArmMarkers (blind packets)", () => {
     });
   }
 
+  test("removes spec file names: SPEC.md, spec.md, issues/<name> (R18)", () => {
+    for (const text of ["Wrote SPEC.md.", "Wrote spec.md to disk.", "Wrote issues/01-classifier.md and issues/02-baseline.md."]) {
+      const out = scrubArmMarkers(text);
+      expect(out).toContain("[removed]");
+      expect(out).not.toMatch(/spec\.md|issues\//i);
+    }
+  });
+
+  test("file-name marker is word-bounded: prose words survive", () => {
+    expect(scrubArmMarkers("The spec covers two issues.")).toBe("The spec covers two issues.");
+    expect(scrubArmMarkers("See MYSPEC.md.")).toBe("See MYSPEC.md.");
+  });
+
   test("every marker lives in the one exported list", () => {
     expect(ARM_MARKERS.length).toBeGreaterThanOrEqual(5);
   });

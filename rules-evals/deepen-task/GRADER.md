@@ -7,16 +7,8 @@ You grade specs blind. You get one packet: one scenario, about 20 entries, each 
 Each entry answers one task: write a spec for a solo user's problem. The task is the same for every entry in the packet. Read a few entries first, so you know what the task asked for.
 
 - **Score substance, not format.** Headings, templates, tables and length earn nothing. A short spec that does the work beats a long one that only looks thorough.
+- Some text may read `[removed]`. Ignore it. It doesn't count for or against an entry.
 - If the spec reads `(no spec produced)`, grade what the final reply contains. The scoring script sets that entry's checks to 0 anyway; your `needs_other_people` mark still counts.
-
-## Known blinding limits
-
-These notes are for whoever runs the grading. Graders don't need them.
-
-- Before packeting, `summarize.ts --bakeoff` relabels captured files as "File 1", "File 2", and so on. It also replaces known arm markers with `[removed]`. The list is `ARM_MARKERS` in `grade.ts`: pipeline banners, skill names, and `.scratch/` and issue-tracker mentions.
-- **The shape of `/deepen`'s `SPEC.md` template is still recognizable.** Arm D is the only arm given that template, and its section headings survive. A grader can tell D's entries apart, though not which arm wrote the others.
-- **Arm G's issue-split output is also a recognizable shape:** several files instead of one.
-- **Rephrased mentions get through.** A final reply can still mention a skill or a step in words the marker list doesn't match.
 
 ## The five checks (0, 1 or 2 each)
 

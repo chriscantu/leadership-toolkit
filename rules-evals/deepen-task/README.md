@@ -69,3 +69,13 @@ bun run rules-evals/deepen-task/unblind.ts     # map grades back to arms
 ```
 
 Results go in `RESULTS.md` next to this file. The 2026-12-06 run is archived in `results/2026-12-06/`. Run `unblind.ts results/2026-12-06` to recompute its scores.
+
+## Bake-off blinding limits
+
+Graders get `GRADER.md` and one packet each. They never see this file, so these notes stay out of what they read.
+
+- Before packeting, `summarize.ts --bakeoff` relabels captured files as "File 1", "File 2", and so on. Real paths are kept in `blind-key.json`.
+- It also replaces known arm markers with `[removed]`. The list is `ARM_MARKERS` in `grade.ts`. It covers pipeline banners, skill names, `.scratch/` and issue-tracker mentions, and spec file names (`SPEC.md`, `spec.md`, `issues/<name>`).
+- **The shape of `/deepen`'s `SPEC.md` template is still recognizable.** Arm D is the only arm given that template, and its section headings survive.
+- **Arm G's issue-split output is also a recognizable shape:** several files instead of one.
+- **Rephrased mentions get through.** A final reply can still mention a skill or a step in words the marker list doesn't match.
