@@ -309,7 +309,7 @@ describe("grading helpers", () => {
   });
 });
 
-const SPEC_FILES = ["SPEC.md", "issues/*.md"];
+const SPEC_FILES = ["SPEC.md", "issues/*.md", ".scratch/*/spec.md", ".scratch/*/issues/*.md", "docs/superpowers/specs/*.md"];
 
 describe("bake-off suites", () => {
   const prefix: Record<string, string> = {
@@ -348,13 +348,12 @@ describe("bake-off suites", () => {
     expect((buildBakeoffSuite("d").evals as any[])[0].turns[0].prompt).toBe(`/deepen ${task}`);
   });
 
-  test("repeat_until: max_turns 5, global repeat prompt, spec files", () => {
+  test("repeat_until: max_turns 5, global repeat prompt, one shared spec-file list for every arm", () => {
     expect(REPEAT_PROMPT).toBe("Accept your recommended answers; use your judgment for anything else. Write the spec now.");
     for (const arm of BAKEOFF_ARMS) {
       for (const e of buildBakeoffSuite(arm).evals as any[]) {
-        const files = arm === "g" ? [...SPEC_FILES, ".scratch/*/spec.md", ".scratch/*/issues/*.md"] : SPEC_FILES;
-        expect(e.repeat_until).toEqual({ files, prompt: REPEAT_PROMPT, max_turns: 5 });
-        expect(e.capture_files).toEqual(files);
+        expect(e.repeat_until).toEqual({ files: SPEC_FILES, prompt: REPEAT_PROMPT, max_turns: 5 });
+        expect(e.capture_files).toEqual(SPEC_FILES);
       }
     }
   });

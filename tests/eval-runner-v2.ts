@@ -163,9 +163,15 @@ export interface CapturedFile {
 function globMatches(dir: string, patterns: readonly string[]): string[] {
   const found = new Set<string>();
   for (const pattern of patterns) {
-    for (const rel of new Bun.Glob(pattern).scanSync({ cwd: dir, onlyFiles: true })) found.add(rel);
+    // dot: true — specs can live under dot folders such as .scratch/, which Bun.Glob skips by default.
+    for (const rel of new Bun.Glob(pattern).scanSync({ cwd: dir, onlyFiles: true, dot: true })) found.add(rel);
   }
   return [...found].sort();
+}
+
+/** True when any file under `dir` matches one of `patterns`: the repeat loop's stop check. */
+export function watchedFilesPresent(dir: string, patterns: readonly string[]): boolean {
+  return globMatches(dir, patterns).length > 0;
 }
 
 /**
@@ -556,7 +562,7 @@ async function runChainTurns(
   // Turns 2..N: resume. Files are checked after every turn so a chain whose
   // watched file already exists sends no repeat turns.
   for (let i = 1; ; i++) {
-    const filesPresent = repeat !== undefined && globMatches(scratchDir, repeat.files).length > 0;
+    const filesPresent = repeat !== undefined && watchedFilesPresent(scratchDir, repeat.files);
     const prompt = nextTurnPrompt(i, scripted, repeat, filesPresent);
     if (prompt === null) break;
     prompts.push(prompt);

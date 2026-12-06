@@ -16,7 +16,9 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { captureFiles, cliBaseArgs, isTransientCliFailure, withCliRetry, writeTranscript } from "./eval-runner-v2.ts";
+import { captureFiles, cliBaseArgs, isTransientCliFailure, watchedFilesPresent, withCliRetry, writeTranscript } from "./eval-runner-v2.ts";
+import { BAKEOFF_ARMS } from "../rules-evals/deepen-task/arms.ts";
+import { buildBakeoffSuite } from "../rules-evals/deepen-task/build-suites.ts";
 
 type CliRun = Awaited<ReturnType<typeof withCliRetry>>;
 
@@ -196,6 +198,54 @@ describe("cliBaseArgs EVAL_OMIT_SKIP_MCP", () => {
     const without = cliBaseArgs({ EVAL_OMIT_SKIP_MCP: "1" });
     expect(without).not.toContain("--mcp-config");
     expect(without.length).toBe(withMcp.length - 2);
+  });
+});
+
+// One sample path per glob: each `*` becomes a concrete name.
+const samplePath = (pattern: string) => pattern.replaceAll("*", "x");
+
+describe("bake-off watch patterns find files at every pattern location", () => {
+  for (const arm of BAKEOFF_ARMS) {
+    const scenario = buildBakeoffSuite(arm).evals[0];
+    for (const pattern of new Set([...scenario.capture_files, ...scenario.repeat_until.files])) {
+      test(`arm ${arm}: ${pattern}`, () => {
+        const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
+        try {
+          const rel = samplePath(pattern);
+          mkdirSync(join(dir, rel, ".."), { recursive: true });
+          writeFileSync(join(dir, rel), "spec");
+          if (scenario.capture_files.includes(pattern)) {
+            expect(captureFiles(dir, scenario.capture_files).map((f) => f.path)).toEqual([rel]);
+          }
+          if (scenario.repeat_until.files.includes(pattern)) {
+            expect(watchedFilesPresent(dir, scenario.repeat_until.files)).toBe(true);
+          }
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  }
+
+  test("a dot-folder spec is found (Bun.Glob skips dot folders unless told not to)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
+    try {
+      mkdirSync(join(dir, ".scratch/x"), { recursive: true });
+      writeFileSync(join(dir, ".scratch/x/spec.md"), "spec");
+      expect(captureFiles(dir, [".scratch/*/spec.md"]).map((f) => f.path)).toEqual([".scratch/x/spec.md"]);
+      expect(watchedFilesPresent(dir, [".scratch/*/spec.md"])).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("no watched file means the repeat loop keeps going", () => {
+    const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
+    try {
+      expect(watchedFilesPresent(dir, buildBakeoffSuite("g").evals[0].repeat_until.files)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
