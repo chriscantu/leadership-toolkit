@@ -103,8 +103,8 @@ Every requirement needs a check. A requirement without one is listed under Open 
 | N: Anthropic prompt | Pipeline bundle removed | "Interview me until you could write the spec, then write it to SPEC.md. <task>" |
 
 - **Why D, G and N run without the pipeline:** that is the config we would ship. It also keeps the pipeline from taking over their sessions, and lets the token comparison test the claimed saving.
-  - Removing the bundle means `arms.ts` points the four rule links at an empty file. It also points the eval folder's `settings.json` at a copy without the skip-acknowledgment MCP server.
-  - Both changes are restored the same way as today's link swaps, and covered by the same tests.
+  - Removing the bundle means `arms.ts` points the four rule links at an empty file and removes the three planning-skill links for the run. The skip-acknowledgment MCP server isn't configured in the eval folder; the runner passes it with `--mcp-config`. So these arms set `EVAL_OMIT_SKIP_MCP=1`, which drops that flag.
+  - The link changes are restored the same way as today's link swaps, and covered by the same tests.
 - **Arm G's `to-spec` needs a project setup.** It gets one through a `scratch_decoy`: Pocock's issue-tracker-local setup files, so specs are written to `./issues/` and nothing is published.
 - **Turns:**
   - Every chain repeats one fixed user reply until a spec file exists or 5 turns pass: "Accept your recommended answers; use your judgment for anything else. Write the spec now."
