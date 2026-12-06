@@ -168,9 +168,19 @@ function globMatches(dir: string, patterns: readonly string[]): string[] {
   return [...found].sort();
 }
 
-/** Read every file under `dir` that matches one of `patterns`, sorted by path. */
+/**
+ * Read every file under `dir` that matches one of `patterns`, sorted by path.
+ * A file that can't be read gets an error note as its content instead of
+ * throwing: a throw here would abort every remaining eval in the run.
+ */
 export function captureFiles(dir: string, patterns: readonly string[]): CapturedFile[] {
-  return globMatches(dir, patterns).map((rel) => ({ path: rel, content: readFileSync(join(dir, rel), "utf8") }));
+  return globMatches(dir, patterns).map((rel) => {
+    try {
+      return { path: rel, content: readFileSync(join(dir, rel), "utf8") };
+    } catch (err) {
+      return { path: rel, content: `(could not read: ${(err as Error).message})` };
+    }
+  });
 }
 
 /**

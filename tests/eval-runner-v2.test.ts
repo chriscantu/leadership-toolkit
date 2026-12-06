@@ -249,6 +249,26 @@ describe("captured files in the transcript", () => {
     expect(md).toContain("### SPEC.md\n\n````\na\n```ts");
   });
 
+  test("an unreadable match is noted in the transcript instead of throwing", () => {
+    const scratchDir = mkdtempSync(join(tmpdir(), "runner-capture-scratch-"));
+    const locked = join(scratchDir, "SPEC.md");
+    writeFileSync(locked, "secret");
+    chmodSync(locked, 0o000);
+    const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
+    const path = join(outDir, "t.md");
+    try {
+      const files = captureFiles(scratchDir, ["SPEC.md"]);
+      writeTranscript({ path, skillName: "s", evalName: "e", prompt: "p", signals: null, rawStdout: "", rawStderr: "", exitCode: 0, capturedFiles: files });
+      const md = readFileSync(path, "utf8");
+      expect(md).toContain("### SPEC.md");
+      expect(md).toMatch(/\(could not read: .*EACCES.*\)/);
+    } finally {
+      chmodSync(locked, 0o644);
+      rmSync(scratchDir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
   test("no section when capture_files is not set", () => {
     const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
     const path = join(outDir, "t.md");

@@ -2778,6 +2778,10 @@ describe("nextTurnPrompt()", () => {
     expect(nextTurnPrompt(1, ["t1"], R, true)).toBeNull();
   });
 
+  test("scripted turns still run when the file already exists (Ruling R8)", () => {
+    expect(nextTurnPrompt(1, ["t1", "t2"], R, true)).toBe("t2");
+  });
+
   test("without repeat_until, runs exactly the scripted turns", () => {
     expect(nextTurnPrompt(1, ["t1", "t2"], undefined, false)).toBe("t2");
     expect(nextTurnPrompt(2, ["t1", "t2"], undefined, false)).toBeNull();
