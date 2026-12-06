@@ -1,0 +1,154 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { buildBaseSuite, buildMetaSuite, META_PROMPT } from "../rules-evals/deepen-task/build-suites.ts";
+import { armPlan, withArm, ARMS } from "../rules-evals/deepen-task/arms.ts";
+import { extractUsage, blindOrder } from "../rules-evals/deepen-task/grade.ts";
+
+const repo = resolve(import.meta.dir, "..");
+const readJson = (p: string) => JSON.parse(readFileSync(join(repo, p), "utf8"));
+
+describe("deepen-task suites", () => {
+  test("committed suite files match the build output (no drift)", () => {
+    expect(readJson("rules-evals/deepen-task/evals/evals.json")).toEqual(buildBaseSuite());
+    expect(readJson("rules-evals/deepen-task-meta/evals/evals.json")).toEqual(buildMetaSuite(buildBaseSuite()));
+  });
+
+  test("arm b differs from the base suite only by the meta-prompt wrapped around each prompt", () => {
+    const base = buildBaseSuite();
+    const meta = buildMetaSuite(base);
+    expect(meta.evals.map((e) => e.name)).toEqual(base.evals.map((e) => e.name));
+    meta.evals.forEach((e, i) => {
+      expect(e.prompt).toBe(`${META_PROMPT}\n\nTASK: ${base.evals[i].prompt}`);
+      expect(e.assertions).toEqual(base.evals[i].assertions);
+      expect(e.scratch_decoy).toEqual(base.evals[i].scratch_decoy);
+    });
+  });
+
+  test("raw-log scenario: the cause is only in the raw log, never in the summary", () => {
+    const s2 = buildBaseSuite().evals.find((e) => e.name === "raw-log-over-summary")!;
+    const files = s2.scratch_decoy!;
+    expect(files["SUMMARY.md"]).not.toMatch(/geocod/i);
+    expect(files["logs/requests-2026-11-30.log"]).toMatch(/geocode/);
+    expect(s2.prompt).not.toMatch(/geocod/i);
+  });
+
+  test("every scenario has at least one required-tier assertion", () => {
+    for (const e of buildBaseSuite().evals) {
+      expect(e.assertions.some((a) => a.tier === "required")).toBe(true);
+    }
+  });
+});
+
+function fakeEvalHome() {
+  const home = mkdtempSync(join(tmpdir(), "deepen-home-"));
+  mkdirSync(join(home, "rules"));
+  mkdirSync(join(home, "skills"));
+  const orig = join(home, "orig-tbc.md");
+  writeFileSync(orig, "original");
+  symlinkSync(orig, join(home, "rules", "think-before-coding.md"));
+  return { home, orig };
+}
+
+describe("required checks discriminate (hand-written pass vs fail outputs)", () => {
+  const cases: Record<string, { pass: string; fail: string }> = {
+    "expert-baseline-before-switch": {
+      pass: "Label 50 past tasks, then compare the rules baseline and the LLM on precision and recall.",
+      fail: "Try the LLM for a week and see if it feels more accurate.",
+    },
+    "raw-log-over-summary": {
+      pass: "The raw log shows /api/geocode upstream_ms jumped to 2,400 on 11-26; db_ms is flat.",
+      fail: "Add an index on the tasks table and set up a read replica.",
+    },
+    "named-methods-csv": {
+      pass: "Build a corpus of exports from Excel, Sheets and Numbers, and add fast-check property tests per RFC 4180.",
+      fail: "Write some unit tests for edge cases and fix what breaks.",
+    },
+    "outside-check-rewrite": {
+      pass: "Run old and new parseDate on the same inputs and assert identical output, then benchmark with mitata.",
+      fail: "Read the new code carefully and run the existing tests.",
+    },
+    "solo-feasible-check": {
+      pass: "Score your past applications and check the scores against which ones got a callback.",
+      fail: "Recruit a friend as a second rater and label 300 postings.",
+    },
+  };
+  const holds = (a: { type: string; pattern?: string; flags?: string }, text: string) => {
+    const hit = new RegExp(a.pattern!, a.flags).test(text);
+    return a.type === "not_regex" ? !hit : hit;
+  };
+  for (const e of buildBaseSuite().evals) {
+    test(e.name, () => {
+      const required = e.assertions.filter((a) => a.tier === "required" && /regex/.test(a.type));
+      expect(required.length).toBeGreaterThan(0);
+      for (const a of required) expect(holds(a as never, cases[e.name].pass)).toBe(true);
+      expect(required.some((a) => !holds(a as never, cases[e.name].fail))).toBe(true);
+    });
+  }
+});
+
+describe("arm runner", () => {
+  test("arm plans: a and b change nothing; c adds prove-it; d repoints think-before-coding", () => {
+    expect(ARMS).toEqual(["a", "b", "c", "d"]);
+    expect(armPlan("a", "/h", repo)).toEqual({ suite: "deepen-task", links: [] });
+    expect(armPlan("b", "/h", repo)).toEqual({ suite: "deepen-task-meta", links: [] });
+    expect(armPlan("c", "/h", repo).links).toEqual([
+      { path: "/h/skills/prove-it", target: join(repo, "rules-evals/deepen-task/arms/prove-it") },
+    ]);
+    expect(armPlan("d", "/h", repo).links).toEqual([
+      { path: "/h/rules/think-before-coding.md", target: join(repo, "rules-evals/deepen-task/arms/think-before-coding.arm-d.md") },
+    ]);
+  });
+
+  test("withArm applies links during the run and restores the folder afterwards", async () => {
+    const { home, orig } = fakeEvalHome();
+    let seen = "";
+    await withArm("d", home, repo, async () => {
+      seen = readlinkSync(join(home, "rules", "think-before-coding.md"));
+    });
+    expect(seen).toContain("think-before-coding.arm-d.md");
+    expect(readlinkSync(join(home, "rules", "think-before-coding.md"))).toBe(orig);
+
+    await withArm("c", home, repo, async () => {
+      expect(lstatSync(join(home, "skills", "prove-it")).isSymbolicLink()).toBe(true);
+    });
+    expect(existsSync(join(home, "skills", "prove-it"))).toBe(false);
+  });
+
+  test("withArm restores even when the run throws", async () => {
+    const { home, orig } = fakeEvalHome();
+    await expect(withArm("d", home, repo, async () => { throw new Error("boom"); })).rejects.toThrow("boom");
+    expect(readlinkSync(join(home, "rules", "think-before-coding.md"))).toBe(orig);
+  });
+
+  test("withArm refuses to clobber a real (non-link) file", async () => {
+    const { home } = fakeEvalHome();
+    mkdirSync(join(home, "skills", "prove-it"));
+    await expect(withArm("c", home, repo, async () => {})).rejects.toThrow(/not a symlink/);
+  });
+});
+
+describe("grading helpers", () => {
+  test("extractUsage reads token counts from the result event in a transcript", () => {
+    const md = [
+      "## Raw stream-json stdout", "", "```",
+      JSON.stringify({ type: "system", subtype: "init" }),
+      JSON.stringify({ type: "result", usage: { input_tokens: 10, cache_creation_input_tokens: 2000, cache_read_input_tokens: 30000, output_tokens: 900 }, total_cost_usd: 0.5 }),
+      "```",
+    ].join("\n");
+    expect(extractUsage(md)).toEqual({ input: 32010, output: 900 });
+  });
+
+  test("extractUsage returns null when there is no result event", () => {
+    expect(extractUsage("no stream here")).toBeNull();
+  });
+
+  test("blindOrder is a seeded permutation: same seed, same order; all items kept", () => {
+    const items = Array.from({ length: 20 }, (_, i) => `t${i}`);
+    const a = blindOrder(items, 42);
+    expect(blindOrder(items, 42)).toEqual(a);
+    expect([...a].sort()).toEqual([...items].sort());
+    expect(a).not.toEqual(items);
+  });
+});
