@@ -51,6 +51,8 @@ describe("skills/deepen/SKILL.md", () => {
     ["no questions about facts the agent can look up", "Never ask what you can look up yourself"],
     ["unchecked requirements become open questions", "A requirement without one goes under Open questions instead."],
     ["deliverable type is fixed", "may not change the deliverable"],
+    ["guardrail bans any new hand-labeling, matching step 5", "No check needs a second person, a budget, or new hand-labeling."],
+    ["declined extras are recorded as out of scope", "declined ones go under Out of scope"],
   ])("body pins harm guard: %s", (_label, phrase) => {
     expect(splitSkill().body).toContain(phrase);
   });

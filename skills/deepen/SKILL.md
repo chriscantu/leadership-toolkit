@@ -21,10 +21,10 @@ If the argument is `review`, follow `review.md` in this skill's directory and st
 4. **Methods and early tests.** Name specific methods or tools. Run any cheap check now that could confirm or overturn the premise, and report the command and result.
 5. **Outside checks.** Every check must be one the user can run alone: no other people, no new hand-labeling, no budget. If the best check needs a person, say so and give the best solo alternative.
 6. **Questions.** Ask only questions whose answers would change the spec. Number each one and give a recommended answer, so a plain "yes" accepts it. Never ask what you can look up yourself; look it up. (Format adapted from Matt Pocock's `grilling` skill, MIT license, https://github.com/mattpocock/skills.)
-7. **Write `SPEC.md`** at the project root once the user confirms, using `spec-template.md` in this skill's directory. Every requirement gets a runnable check the user can run alone. A requirement without one goes under Open questions instead. Accepted step-2 extras go under Accepted extras; declined ones are left out.
+7. **Write `SPEC.md`** at the project root once the user confirms, using `spec-template.md` in this skill's directory. Every requirement gets a runnable check the user can run alone. A requirement without one goes under Open questions instead. Accepted step-2 extras go under Accepted extras; declined ones go under Out of scope.
 
 ## Guardrails
 
 - The deliverable in `SPEC.md` matches `Ask (fixed)` word for word.
-- No check needs a second person, a budget, or hand-labeling a large set.
+- No check needs a second person, a budget, or new hand-labeling.
 - After writing `SPEC.md`, stop. Build only when the user asks. After the build, suggest `/deepen review`.
