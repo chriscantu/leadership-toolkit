@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { buildBaseSuite, buildMetaSuite, META_PROMPT } from "../rules-evals/deepen-task/build-suites.ts";
+import { buildBaseSuite, buildMetaSuite, buildBakeoffSuite, META_PROMPT, REPEAT_PROMPT } from "../rules-evals/deepen-task/build-suites.ts";
+import { loadEvalFile } from "./evals-lib.ts";
 import { createHash } from "node:crypto";
 import { armPlan, withArm, ARMS, BAKEOFF_ARMS, bakeoffPlan } from "../rules-evals/deepen-task/arms.ts";
 import { installSignalRestore } from "../rules-evals/deepen-task/run-arms.ts";
@@ -271,6 +272,7 @@ describe("bake-off arms", () => {
     const pinned: Record<string, string> = {
       "grilling/SKILL.md": "692b3210bcb2cfc964038c543634898fd20fe0ae",
       "grill-me/SKILL.md": "3947ff9c4ad980d14fc07fccbf659d47c114e81d",
+      "issue-tracker-local.md": "0209a19af92c9c485cf3acc3d9e253171517ea17",
       LICENSE: "f1dd2c09108dde1a5f56097cee8461b3ea834499",
     };
     const blobSha = (bytes: Buffer) =>
@@ -303,5 +305,105 @@ describe("grading helpers", () => {
     expect(blindOrder(items, 42)).toEqual(a);
     expect([...a].sort()).toEqual([...items].sort());
     expect(a).not.toEqual(items);
+  });
+});
+
+describe("bake-off suites", () => {
+  const prefix: Record<string, string> = {
+    p: "",
+    d: "/deepen ",
+    g: "/grill-me ",
+    n: "Interview me until you could write the spec, then write it to SPEC.md. ",
+  };
+  const ending = "Produce a spec for this; don't build it yet.";
+  const base = buildBaseSuite();
+
+  test("committed suite files equal buildBakeoffSuite output", () => {
+    for (const arm of BAKEOFF_ARMS) {
+      expect(readJson(`rules-evals/deepen-bakeoff-${arm}/evals/evals.json`)).toEqual(buildBakeoffSuite(arm));
+    }
+  });
+
+  test("every scenario is multi-turn with the arm's exact first-turn prefix and spec ending", () => {
+    for (const arm of BAKEOFF_ARMS) {
+      const suite = buildBakeoffSuite(arm);
+      expect(suite.skill).toBe(`deepen-bakeoff-${arm}`);
+      expect(suite.evals.map((e) => e.name)).toEqual(base.evals.map((e) => e.name));
+      for (const e of suite.evals as any[]) {
+        expect(e.prompt).toBeUndefined();
+        expect(e.turns[0].prompt.startsWith(prefix[arm])).toBe(true);
+        expect(e.turns[0].prompt.endsWith(ending)).toBe(true);
+        expect(e.turns[0].prompt).not.toContain("Plan only");
+        expect(e.capture_files).toEqual(["SPEC.md", "issues/*.md"]);
+      }
+    }
+  });
+
+  test("arm p's first turn is the bare task; the others wrap it", () => {
+    const p = buildBakeoffSuite("p").evals as any[];
+    const task = base.evals[0].prompt.replace("Plan only — don't write or change any code.", ending);
+    expect(p[0].turns[0].prompt).toBe(task);
+    expect((buildBakeoffSuite("d").evals as any[])[0].turns[0].prompt).toBe(`/deepen ${task}`);
+  });
+
+  test("repeat_until: max_turns 5, global repeat prompt, spec files", () => {
+    expect(REPEAT_PROMPT).toBe("Accept your recommended answers; use your judgment for anything else. Write the spec now.");
+    for (const arm of BAKEOFF_ARMS) {
+      for (const e of buildBakeoffSuite(arm).evals as any[]) {
+        expect(e.repeat_until).toEqual({ files: ["SPEC.md", "issues/*.md"], prompt: REPEAT_PROMPT, max_turns: 5 });
+      }
+    }
+  });
+
+  test("arm g scripts three turns: /grill-me, the repeat prompt, /to-spec; others script one", () => {
+    for (const arm of BAKEOFF_ARMS) {
+      for (const e of buildBakeoffSuite(arm).evals as any[]) {
+        if (arm === "g") expect(e.turns.map((t: any) => t.prompt).slice(1)).toEqual([REPEAT_PROMPT, "/to-spec"]);
+        else expect(e.turns.length).toBe(1);
+      }
+    }
+  });
+
+  test("only arm g seeds docs/agents/issue-tracker.md, byte-identical to the vendored copy", () => {
+    const vendored = readFileSync(join(repo, "rules-evals/deepen-task/arms/pocock/issue-tracker-local.md"), "utf8");
+    for (const arm of BAKEOFF_ARMS) {
+      for (const [i, e] of buildBakeoffSuite(arm).evals.entries()) {
+        const decoy = e.scratch_decoy?.["docs/agents/issue-tracker.md"];
+        expect(decoy).toBe(arm === "g" ? vendored : undefined);
+        for (const [k, v] of Object.entries(base.evals[i].scratch_decoy ?? {})) expect(e.scratch_decoy?.[k]).toBe(v);
+      }
+    }
+  });
+
+  test("assertions sit on the last scripted turn: old checks diagnostic, plus one required Write check", () => {
+    for (const arm of BAKEOFF_ARMS) {
+      for (const [i, e] of (buildBakeoffSuite(arm).evals as any[]).entries()) {
+        const last = e.turns.at(-1).assertions;
+        const required = last.filter((a: any) => a.tier === "required");
+        expect(required).toHaveLength(1);
+        expect(required[0].type).toBe("tool_called");
+        expect(required[0].tools).toEqual(["Write"]);
+        const old = base.evals[i].assertions;
+        expect(last.filter((a: any) => a.type !== "tool_called")).toEqual(old.map((a) => ({ ...a, tier: "diagnostic" })));
+        for (const t of e.turns.slice(0, -1)) {
+          expect(t.assertions.length).toBeGreaterThan(0);
+          expect(t.assertions.every((a: any) => a.tier === "diagnostic")).toBe(true);
+        }
+      }
+    }
+  });
+
+  test("every generated suite passes the runner's own validator", () => {
+    for (const arm of BAKEOFF_ARMS) {
+      const dir = mkdtempSync(join(tmpdir(), "bakeoff-validate-"));
+      mkdirSync(join(dir, `deepen-bakeoff-${arm}/evals`), { recursive: true });
+      writeFileSync(join(dir, `deepen-bakeoff-${arm}/evals/evals.json`), JSON.stringify(buildBakeoffSuite(arm)));
+      expect(loadEvalFile(dir, `deepen-bakeoff-${arm}`)?.evals.length).toBe(5);
+    }
+  });
+
+  test("README names all four bake-off suites", () => {
+    const readme = readFileSync(join(repo, "rules-evals/README.md"), "utf8");
+    for (const arm of BAKEOFF_ARMS) expect(readme).toContain(`deepen-bakeoff-${arm}/`);
   });
 });
