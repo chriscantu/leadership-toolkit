@@ -42,6 +42,19 @@ describe("skills/deepen/SKILL.md", () => {
     }
   });
 
+  // These phrases are what block the three measured harms (scope growth,
+  // checks the user can't run alone, a replaced deliverable). Generic step
+  // markers above would stay green if they were deleted.
+  test.each([
+    ["extras stay optional until accepted", "Mark each item *optional*. None enters `SPEC.md` unless the user accepts it."],
+    ["solo fallback when a check needs a person", "give the best solo alternative"],
+    ["no questions about facts the agent can look up", "Never ask what you can look up yourself"],
+    ["unchecked requirements become open questions", "A requirement without one goes under Open questions instead."],
+    ["deliverable type is fixed", "may not change the deliverable"],
+  ])("body pins harm guard: %s", (_label, phrase) => {
+    expect(splitSkill().body).toContain(phrase);
+  });
+
   test("body credits Pocock's grilling skill under MIT", () => {
     const { body } = splitSkill();
     expect(body).toContain("grilling");
