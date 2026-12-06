@@ -311,7 +311,7 @@
   cd ~/repos/claude-config; and fish bin/setup-eval-home.fish
   ```
   Expected:
-  - 100 transcripts under `tests/results/deepen-task/{p,d,g,n}/run-{1..5}/`;
+  - 100 transcripts under `tests/results/deepen-bakeoff/{p,d,g,n}/run-{1..5}/`;
   - eval folder links restored;
   - `readlink ~/.claude-eval/CLAUDE.md` points to `~/repos/claude-config`.
 - [ ] **Step 2:** Run `bun run rules-evals/deepen-task/summarize.ts --bakeoff`, then dispatch one blind grader per scenario with `GRADER.md` and its packet only. Expected: 5 grade files, 20 graded rows each.

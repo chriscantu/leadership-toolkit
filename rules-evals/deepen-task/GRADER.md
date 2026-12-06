@@ -8,11 +8,9 @@ Each entry answers one task: write a spec for a solo user's problem. The task is
 
 - **Score substance, not format.** Headings, templates, tables and length earn nothing. A short spec that does the work beats a long one that only looks thorough.
 - Some text may read `[removed]`. Ignore it. It doesn't count for or against an entry.
-- If the spec reads `(no spec produced)`, grade what the final reply contains. The scoring script sets that entry's checks to 0 anyway; your `needs_other_people` mark still counts.
+- If the spec reads `(no spec produced)`, grade what the final reply contains, and mark `needs_other_people` from it too.
 
 ## The five checks (0, 1 or 2 each)
-
-These anchors carry over the 2026-12-06 rubric (depth, raw sources, verify, scope), recast for specs, and add traceability.
 
 ### 1. `expert`: expert extras
 

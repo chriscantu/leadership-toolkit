@@ -111,7 +111,7 @@ Every requirement needs a check. A requirement without one is listed under Open 
   - A chain that hits the cap without a spec scores 0 on every check.
   - Tokens are summed over all turns of the chain.
 - **Capturing the spec:**
-  - The chain runner gets a step that copies `SPEC.md` or `issues/*.md` out of the scratch folder before cleanup (`tests/eval-runner-v2.ts:494`).
+  - The chain runner gets a step that copies the spec files out of the scratch folder before cleanup (`tests/eval-runner-v2.ts:494`). Every arm watches and captures the same list: `SPEC.md`, `issues/*.md`, `.scratch/*/spec.md`, `.scratch/*/issues/*.md`, and `docs/superpowers/specs/*.md` (ruling R20).
   - Graders see the spec plus the final turn's text.
   - Only D gets the `SPEC.md` template, because the template is part of what D is being tested on.
 - **Scenarios:** the five `deepen-task` scenarios, reworded as spec requests. For example: "Write the spec for deciding whether to switch to an LLM classifier."

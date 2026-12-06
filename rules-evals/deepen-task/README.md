@@ -70,12 +70,83 @@ bun run rules-evals/deepen-task/unblind.ts     # map grades back to arms
 
 Results go in `RESULTS.md` next to this file. The 2026-12-06 run is archived in `results/2026-12-06/`. Run `unblind.ts results/2026-12-06` to recompute its scores.
 
+## Bake-off (Task 7)
+
+The bake-off compares four ways to turn a task into a spec:
+
+| Arm | What runs |
+|---|---|
+| p | The current planning pipeline (full config) |
+| d | `/deepen`, with the pipeline removed |
+| g | Matt Pocock's `/grill-me`, then `/to-spec`, with the pipeline removed |
+| n | A one-line "interview me, then write SPEC.md" prompt, with the pipeline removed |
+
+Each session is a chain of turns. After the scripted turns, the same reply repeats until a spec file exists or 5 turns pass. Every arm watches the same spec files: `SPEC.md`, `issues/*.md`, `.scratch/*/spec.md`, `.scratch/*/issues/*.md`, and `docs/superpowers/specs/*.md`. The full run is 4 arms × 5 scenarios × 5 runs = 100 sessions. The decision rule is in the design spec, section 4 (`docs/superpowers/specs/2026-12-06-deepen-workflow-design.md`).
+
+Run every step in your own terminal (fish), from this checkout.
+
+1. **Point the eval folder at this checkout.**
+
+   ```fish
+   fish bin/setup-eval-home.fish
+   ```
+
+   If it reports a missing or expired login, run `env CLAUDE_CONFIG_DIR=$HOME/.claude-eval claude auth login`.
+
+2. **Run a smoke test first: one run per arm.**
+
+   ```fish
+   bun run rules-evals/deepen-task/run-arms.ts --bakeoff --runs 1
+   grep -A3 '## Captured files' tests/results/deepen-bakeoff/p/run-1/*.md tests/results/deepen-bakeoff/g/run-1/*.md
+   ```
+
+   Each transcript's `## Captured files` section should list at least one file. If p or g shows `(no matching files)` for most scenarios, stop: the spec is landing somewhere the runner doesn't watch. Then move the smoke results aside so they don't mix with the real run:
+
+   ```fish
+   mv tests/results/deepen-bakeoff tests/results/deepen-bakeoff-smoke
+   ```
+
+3. **Run the bake-off.**
+
+   ```fish
+   bun run rules-evals/deepen-task/run-arms.ts --bakeoff --runs 5
+   ```
+
+   Transcripts land in `tests/results/deepen-bakeoff/<arm>/run-<k>/`. Each run folder also has a `runner.log`.
+
+4. **Build the blind packets.**
+
+   ```fish
+   bun run rules-evals/deepen-task/summarize.ts --bakeoff
+   ```
+
+   This prints tokens, turns, and the regex checks. The regex checks are diagnostics only; they don't feed the decision. It writes one packet per scenario to `tests/results/deepen-bakeoff/blind/<scenario>.md`. The key that maps packet ids to arms goes to `blind-key.json`, outside `blind/`.
+
+5. **Brief the graders.** Use one grader per scenario, so five graders. Give each grader only two things: `GRADER.md` and its one packet. Don't give a grader this README, `blind-key.json`, or another scenario's packet. Save each grader's JSON reply as `tests/results/deepen-bakeoff/grades/<scenario>.json`.
+
+6. **Unblind and decide.**
+
+   ```fish
+   bun run rules-evals/deepen-task/unblind.ts --bakeoff
+   ```
+
+   This maps grades back to arms, prints each arm's scores, and prints the winner with the reasons. It stops with an error if a packet entry has no grade.
+
+7. **Point the eval folder back.** From your main checkout, run `fish bin/setup-eval-home.fish`.
+
+How the script scores what graders don't see:
+
+- A run with no transcript, or a chain that ends without a spec, scores 0 on every check. It still counts toward the arm's 25 runs.
+- `needs_other_people` still counts on a chain with no spec (ruling R19). The final reply can carry that harm even when no spec was written.
+- If the top two arms tie and their median tokens are equal too, arm order (d, g, n) decides.
+
 ## Bake-off blinding limits
 
 Graders get `GRADER.md` and one packet each. They never see this file, so these notes stay out of what they read.
 
 - Before packeting, `summarize.ts --bakeoff` relabels captured files as "File 1", "File 2", and so on. Real paths are kept in `blind-key.json`.
-- It also replaces known arm markers with `[removed]`. The list is `ARM_MARKERS` in `grade.ts`. It covers pipeline banners, skill names, `.scratch/` and issue-tracker mentions, and spec file names (`SPEC.md`, `spec.md`, `issues/<name>`).
+- It also replaces known arm markers with `[removed]`. The list is `ARM_MARKERS` in `grade.ts`. It covers pipeline banners, stage names, "DTP", skill names, `.scratch/`, `docs/superpowers/` and `docs/agents/` paths, and spec file names (`SPEC.md`, `spec.md`, `issues/<name>`).
+- One-word skill names count only in command or skill form: `/deepen`, `` `deepen` ``, or "deepen skill". Plain words like "deepen the analysis" stay.
 - **The shape of `/deepen`'s `SPEC.md` template is still recognizable.** Arm D is the only arm given that template, and its section headings survive.
 - **Arm G's issue-split output is also a recognizable shape:** several files instead of one.
 - **Rephrased mentions get through.** A final reply can still mention a skill or a step in words the marker list doesn't match.
