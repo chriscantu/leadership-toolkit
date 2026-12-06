@@ -4,8 +4,12 @@
  * swapping eval-folder links per arm (see arms.ts) and filing each run's
  * transcripts under tests/results/deepen-task/<arm>/run-<k>/.
  *
+ * With --bakeoff it runs the bake-off arms (p,d,g,n) instead, filing under
+ * tests/results/deepen-bakeoff/<arm>/run-<k>/, and passes each arm's env
+ * (EVAL_OMIT_SKIP_MCP) to the runner.
+ *
  * Usage:
- *   bun run rules-evals/deepen-task/run-arms.ts [--runs 3] [--arms a,b,c,d] [--dry-run]
+ *   bun run rules-evals/deepen-task/run-arms.ts [--bakeoff] [--runs 3] [--arms a,b,c,d] [--dry-run]
  *
  * Live runs use the subscription, not API credits (ANTHROPIC_API_KEY is removed
  * from the child env, matching bin/redgreen.fish). The eval folder's CLAUDE.md
@@ -15,52 +19,65 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ARMS, type Arm, withArm } from "./arms.ts";
+import { ARMS, BAKEOFF_ARMS, type Arm, type BakeoffArm, armPlan, bakeoffPlan, withArm } from "./arms.ts";
 
-const repo = resolve(dirname(import.meta.path), "../..");
-const resultsDir = join(repo, "tests/results");
-const evalHome = process.env.CLAUDE_EVAL_HOME ?? join(homedir(), ".claude-eval");
+export { installSignalRestore } from "./arms.ts";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
-const runs = Number(arg("--runs") ?? 3);
-const arms = (arg("--arms") ?? ARMS.join(",")).split(",") as Arm[];
-const dryRun = process.argv.includes("--dry-run");
 
-const unknown = arms.filter((a) => !ARMS.includes(a));
-if (unknown.length > 0 || !Number.isInteger(runs) || runs < 1) {
-  console.error(`usage: --runs <n≥1> --arms <subset of ${ARMS.join(",")}>  (got runs=${runs}, bad arms=${unknown.join(",")})`);
-  process.exit(2);
-}
+async function main(): Promise<void> {
+  const repo = resolve(dirname(import.meta.path), "../..");
+  const resultsDir = join(repo, "tests/results");
+  const evalHome = process.env.CLAUDE_EVAL_HOME ?? join(homedir(), ".claude-eval");
 
-const suiteFiles = () => new Set(readdirSync(resultsDir).filter((f) => f.startsWith("deepen-task") && f.endsWith(".md")));
+  const bakeoff = process.argv.includes("--bakeoff");
+  const allArms: readonly string[] = bakeoff ? BAKEOFF_ARMS : ARMS;
+  const prefix = bakeoff ? "deepen-bakeoff" : "deepen-task";
+  const planFor = (arm: string) =>
+    bakeoff ? bakeoffPlan(arm as BakeoffArm, evalHome, repo) : { ...armPlan(arm as Arm, evalHome, repo), env: {} };
 
-mkdirSync(resultsDir, { recursive: true });
-const env: Record<string, string | undefined> = { ...process.env, EVAL_SKIP_AUTH_PROBE: "1" };
-delete env.ANTHROPIC_API_KEY;
+  const runs = Number(arg("--runs") ?? 3);
+  const arms = (arg("--arms") ?? allArms.join(",")).split(",");
+  const dryRun = process.argv.includes("--dry-run");
 
-const summary: string[] = [];
-for (const arm of arms) {
-  for (let k = 1; k <= runs; k++) {
-    const before = suiteFiles();
-    const status = await withArm(arm, evalHome, repo, async (plan) => {
-      console.log(`\n=== arm ${arm} · run ${k}/${runs} · suite ${plan.suite}${dryRun ? " · dry-run" : ""}`);
-      const r = spawnSync("bun", ["run", join(repo, "tests/eval-runner-v2.ts"), plan.suite, "--concurrency", "1", ...(dryRun ? ["--dry-run"] : [])], {
-        cwd: repo,
-        env,
-        stdio: ["ignore", "pipe", "pipe"],
-        encoding: "utf8",
-      });
-      const outDir = join(resultsDir, "deepen-task", arm, `run-${k}`);
-      mkdirSync(outDir, { recursive: true });
-      writeFileSync(join(outDir, "runner.log"), `${r.stdout ?? ""}\n--- stderr ---\n${r.stderr ?? ""}`);
-      for (const f of suiteFiles()) if (!before.has(f)) renameSync(join(resultsDir, f), join(outDir, f));
-      return r.status;
-    });
-    summary.push(`arm ${arm} run ${k}: runner exit ${status}`);
-    console.log(summary.at(-1));
+  const unknown = arms.filter((a) => !allArms.includes(a));
+  if (unknown.length > 0 || !Number.isInteger(runs) || runs < 1) {
+    console.error(`usage: [--bakeoff] --runs <n≥1> --arms <subset of ${allArms.join(",")}>  (got runs=${runs}, bad arms=${unknown.join(",")})`);
+    process.exit(2);
   }
+
+  const suiteFiles = () => new Set(readdirSync(resultsDir).filter((f) => f.startsWith(prefix) && f.endsWith(".md")));
+
+  mkdirSync(resultsDir, { recursive: true });
+  const baseEnv: Record<string, string | undefined> = { ...process.env, EVAL_SKIP_AUTH_PROBE: "1" };
+  delete baseEnv.ANTHROPIC_API_KEY;
+
+  const summary: string[] = [];
+  for (const arm of arms) {
+    for (let k = 1; k <= runs; k++) {
+      const before = suiteFiles();
+      const status = await withArm(planFor(arm), async (plan) => {
+        console.log(`\n=== arm ${arm} · run ${k}/${runs} · suite ${plan.suite}${dryRun ? " · dry-run" : ""}`);
+        const r = spawnSync("bun", ["run", join(repo, "tests/eval-runner-v2.ts"), plan.suite, "--concurrency", "1", ...(dryRun ? ["--dry-run"] : [])], {
+          cwd: repo,
+          env: { ...baseEnv, ...plan.env },
+          stdio: ["ignore", "pipe", "pipe"],
+          encoding: "utf8",
+        });
+        const outDir = join(resultsDir, prefix, arm, `run-${k}`);
+        mkdirSync(outDir, { recursive: true });
+        writeFileSync(join(outDir, "runner.log"), `${r.stdout ?? ""}\n--- stderr ---\n${r.stderr ?? ""}`);
+        for (const f of suiteFiles()) if (!before.has(f)) renameSync(join(resultsDir, f), join(outDir, f));
+        return r.status;
+      });
+      summary.push(`arm ${arm} run ${k}: runner exit ${status}`);
+      console.log(summary.at(-1));
+    }
+  }
+  console.log(`\n${summary.join("\n")}\ntranscripts: ${join(resultsDir, prefix)}`);
 }
-console.log(`\n${summary.join("\n")}\ntranscripts: ${join(resultsDir, "deepen-task")}`);
+
+if (import.meta.main) await main();

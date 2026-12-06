@@ -3,7 +3,9 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSy
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buildBaseSuite, buildMetaSuite, META_PROMPT } from "../rules-evals/deepen-task/build-suites.ts";
-import { armPlan, withArm, ARMS } from "../rules-evals/deepen-task/arms.ts";
+import { createHash } from "node:crypto";
+import { armPlan, withArm, ARMS, BAKEOFF_ARMS, bakeoffPlan } from "../rules-evals/deepen-task/arms.ts";
+import { installSignalRestore } from "../rules-evals/deepen-task/run-arms.ts";
 import { extractUsage, blindOrder } from "../rules-evals/deepen-task/grade.ts";
 
 const repo = resolve(import.meta.dir, "..");
@@ -49,6 +51,14 @@ function fakeEvalHome() {
   writeFileSync(orig, "original");
   symlinkSync(orig, join(home, "rules", "think-before-coding.md"));
   return { home, orig };
+}
+
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 describe("required checks discriminate (hand-written pass vs fail outputs)", () => {
@@ -154,6 +164,100 @@ describe("arm runner", () => {
     const { home } = fakeEvalHome();
     mkdirSync(join(home, "skills", "prove-it"));
     await expect(withArm("c", home, repo, async () => {})).rejects.toThrow(/not a symlink/);
+  });
+});
+
+describe("bake-off arms", () => {
+  const armsDir = join(repo, "rules-evals/deepen-task/arms");
+  const empty = join(armsDir, "empty.md");
+  const strip = [
+    ...["planning-pipeline", "pressure-framing-floor", "skip-contract", "fat-marker-sketch"].map((r) => ({ path: `/h/rules/${r}.md`, target: empty })),
+    ...["define-the-problem", "systems-analysis", "fat-marker-sketch"].map((s) => ({ path: `/h/skills/${s}`, target: null })),
+  ];
+  const omitMcp = { EVAL_OMIT_SKIP_MCP: "1" };
+
+  test("p is the full pipeline: no links, empty env", () => {
+    expect(BAKEOFF_ARMS).toEqual(["p", "d", "g", "n"]);
+    expect(bakeoffPlan("p", "/h", repo)).toEqual({ suite: "deepen-bakeoff-p", links: [], env: {} });
+  });
+
+  test("d strips the pipeline and adds the deepen skill", () => {
+    expect(bakeoffPlan("d", "/h", repo)).toEqual({
+      suite: "deepen-bakeoff-d",
+      links: [...strip, { path: "/h/skills/deepen", target: join(repo, "skills/deepen") }],
+      env: omitMcp,
+    });
+  });
+
+  test("g strips the pipeline and adds the vendored Pocock skills; n strips only", () => {
+    expect(bakeoffPlan("g", "/h", repo)).toEqual({
+      suite: "deepen-bakeoff-g",
+      links: [
+        ...strip,
+        { path: "/h/skills/grilling", target: join(armsDir, "pocock/grilling") },
+        { path: "/h/skills/grill-me", target: join(armsDir, "pocock/grill-me") },
+      ],
+      env: omitMcp,
+    });
+    expect(bakeoffPlan("n", "/h", repo)).toEqual({ suite: "deepen-bakeoff-n", links: strip, env: omitMcp });
+  });
+
+  test("every link target exists in the repo", () => {
+    for (const arm of BAKEOFF_ARMS) {
+      for (const l of bakeoffPlan(arm, "/h", repo).links) if (l.target !== null) expect(existsSync(l.target)).toBe(true);
+    }
+  });
+
+  test("withArm on d removes skills/define-the-problem during the run and restores it after", async () => {
+    const { home } = fakeEvalHome();
+    const dtp = join(home, "orig-dtp");
+    mkdirSync(dtp);
+    symlinkSync(dtp, join(home, "skills", "define-the-problem"));
+    let present = true;
+    let deepen = "";
+    await withArm(bakeoffPlan("d", home, repo), async () => {
+      present = isLink(join(home, "skills", "define-the-problem"));
+      deepen = readlinkSync(join(home, "skills", "deepen"));
+    });
+    expect(present).toBe(false);
+    expect(deepen).toBe(join(repo, "skills/deepen"));
+    expect(readlinkSync(join(home, "skills", "define-the-problem"))).toBe(dtp);
+    expect(isLink(join(home, "skills", "deepen"))).toBe(false);
+  });
+
+  test("installSignalRestore: the SIGINT handler runs restore; the returned function unregisters it", () => {
+    let restored = 0;
+    const before = process.listeners("SIGINT");
+    const uninstall = installSignalRestore(() => { restored++; });
+    const added = process.listeners("SIGINT").filter((l) => !before.includes(l));
+    expect(added.length).toBe(1);
+    const realExit = process.exit;
+    process.exit = (() => undefined) as never;
+    try {
+      (added[0] as (s: string) => void)("SIGINT");
+    } finally {
+      process.exit = realExit;
+    }
+    expect(restored).toBe(1);
+    uninstall();
+    expect(process.listeners("SIGINT")).toEqual(before);
+  });
+
+  test("vendored Pocock files are byte-for-byte the commit-pinned upstream copies", () => {
+    // Git blob SHAs reported by the GitHub contents API at the pinned commit when
+    // the copy was made (2026-12-06). A git blob SHA covers every byte, so no
+    // network is needed to prove the copy is unchanged.
+    const pinned: Record<string, string> = {
+      "grilling/SKILL.md": "692b3210bcb2cfc964038c543634898fd20fe0ae",
+      "grill-me/SKILL.md": "3947ff9c4ad980d14fc07fccbf659d47c114e81d",
+      LICENSE: "f1dd2c09108dde1a5f56097cee8461b3ea834499",
+    };
+    const blobSha = (bytes: Buffer) =>
+      createHash("sha1").update(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes])).digest("hex");
+    for (const [file, sha] of Object.entries(pinned)) {
+      expect(blobSha(readFileSync(join(armsDir, "pocock", file)))).toBe(sha);
+    }
+    expect(readFileSync(join(armsDir, "pocock/SOURCE.md"), "utf8")).toContain("3e16bfae7f8810fc16e49adce5e7fe0773c79762");
   });
 });
 
