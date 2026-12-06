@@ -387,18 +387,19 @@ describe("bake-off suites", () => {
     }
   });
 
-  // Bake-off suites are exempt from "every scenario has a required assertion" for p/d/n:
-  // repeat turns carry no assertions and the spec may land after the last scripted turn,
-  // so a Write check there would false-fail. Those arms are decided by blind grading of
-  // captured specs. Only g, whose last scripted turn is /to-spec, keeps a required check.
-  test("assertions sit on the last scripted turn; Write check is required for g only", () => {
+  // Bake-off suites are exempt from "every scenario has a required assertion": the Write
+  // check is diagnostic for every arm. For p/d/n the spec may land in a repeat turn, which
+  // carries no assertions. For g it may land before /to-spec: in the smoke run, 3 of 5
+  // scenarios wrote the spec on turn 2, so a required Write on the /to-spec turn false-failed.
+  // Every arm is decided by blind grading of the captured specs.
+  test("assertions sit on the last scripted turn; Write check is diagnostic for every arm", () => {
     for (const arm of BAKEOFF_ARMS) {
       for (const [i, e] of (buildBakeoffSuite(arm).evals as any[]).entries()) {
         const last = e.turns.at(-1).assertions;
         const write = last.filter((a: any) => a.type === "tool_called");
         expect(write).toHaveLength(1);
         expect(write[0].tools).toEqual(["Write"]);
-        expect(write[0].tier).toBe(arm === "g" ? "required" : "diagnostic");
+        expect(write[0].tier).toBe("diagnostic");
         const old = base.evals[i].assertions;
         expect(last.filter((a: any) => a.type !== "tool_called")).toEqual(old.map((a) => ({ ...a, tier: "diagnostic" })));
         for (const t of e.turns.slice(0, -1)) {
@@ -406,7 +407,7 @@ describe("bake-off suites", () => {
           expect(t.assertions.every((a: any) => a.tier === "diagnostic")).toBe(true);
         }
         const requiredCount = e.turns.flatMap((t: any) => t.assertions).filter((a: any) => a.tier === "required").length;
-        expect(requiredCount).toBe(arm === "g" ? 1 : 0);
+        expect(requiredCount).toBe(0);
       }
     }
   });
