@@ -1,0 +1,3 @@
+{"type":"user","message":{"role":"user","content":"a"}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"x"}],"usage":{"input_tokens":5,"cache_read_input_tokens":6,"cache_creation_input_tokens":7,"output_tokens":8}}}
+{"type":"assistant","message":{"content":[{"type":"te

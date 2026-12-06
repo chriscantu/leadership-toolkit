@@ -1,0 +1,5 @@
+{"type":"user","message":{"role":"user","content":"synthetic start ZZ-PRIVATE-ZZ"}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"deepen"}}],"usage":{"input_tokens":100,"cache_read_input_tokens":1000,"cache_creation_input_tokens":200,"output_tokens":50}}}
+{"type":"user","message":{"role":"user","content":"nope, that's off"}}
+{"type":"user","message":{"role":"user","content":"ok go on"}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"/x/SPEC.md"}}],"usage":{"input_tokens":10,"cache_read_input_tokens":20,"cache_creation_input_tokens":30,"output_tokens":5}}}

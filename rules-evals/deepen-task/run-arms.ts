@@ -38,7 +38,7 @@ if (unknown.length > 0 || !Number.isInteger(runs) || runs < 1) {
 const suiteFiles = () => new Set(readdirSync(resultsDir).filter((f) => f.startsWith("deepen-task") && f.endsWith(".md")));
 
 mkdirSync(resultsDir, { recursive: true });
-const env = { ...process.env, EVAL_SKIP_AUTH_PROBE: "1" };
+const env: Record<string, string | undefined> = { ...process.env, EVAL_SKIP_AUTH_PROBE: "1" };
 delete env.ANTHROPIC_API_KEY;
 
 const summary: string[] = [];

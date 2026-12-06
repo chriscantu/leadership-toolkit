@@ -14,6 +14,6 @@
     "allowImportingTsExtensions": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["tests/**/*.ts", "lib/**/*.ts", "skills/onboard/scripts/**/*.ts", "skills/org-design/scripts/**/*.ts", "mcp-servers/**/*.ts"],
+  "include": ["tests/**/*.ts", "lib/**/*.ts", "skills/onboard/scripts/**/*.ts", "skills/org-design/scripts/**/*.ts", "mcp-servers/**/*.ts", "bin/**/*.ts", "rules-evals/**/*.ts"],
   "exclude": ["tests/fixtures/**"]
 }

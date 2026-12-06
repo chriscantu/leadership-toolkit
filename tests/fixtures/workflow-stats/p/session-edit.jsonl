@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":"a"}}
+{"type":"user","message":{"role":"user","content":"b"}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/x/a.ts"}}],"usage":{"input_tokens":1,"cache_read_input_tokens":1,"cache_creation_input_tokens":1,"output_tokens":1}}}
+{"type":"user","message":{"role":"user","content":"c"}}
