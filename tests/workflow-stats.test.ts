@@ -8,7 +8,7 @@ import {
   readEvents,
 } from "../bin/workflow-stats.ts";
 
-const DIR = join(import.meta.dir, "fixtures", "workflow-stats", "p");
+const DIR = join(import.meta.dir, "data", "workflow-stats", "p");
 const events = (name: string) => readEvents(join(DIR, name)).events;
 
 describe("classifySession", () => {
