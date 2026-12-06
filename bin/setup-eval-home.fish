@@ -53,13 +53,31 @@ if test -d $eval_home/plugins; and not test -L $eval_home/plugins
 end
 ln -sfn $prod/plugins $eval_home/plugins; or exit 2
 
-# 2. Derive settings.json: hooks run from the eval folder; drop the updater.
+# 2. Derive settings.json: hooks run from the eval folder; drop the updater;
+# deny reads of other projects.
 # This runs before link-config, which reads settings.json to decide whether
 # rules/execution-mode.md is loaded by a hook or must be linked.
 if not test -f $prod/settings.json
     echo "ERROR: $prod/settings.json not found" >&2
     exit 2
 end
+# Eval sessions must not read the maintainer's other projects: a smoke run
+# listed and read a private repo next to this one. Deny reads of every project
+# under ~/repos/, every worktree under ~/orca/workspaces/*/, and every folder
+# under ~/orca/projects/, except this checkout and any folder that contains it.
+# Assumption, needs a live check: Claude Code also feeds permission deny
+# Read(...) rules into the sandbox's filesystem read-deny list, which is what
+# blocks Bash cat/ls, not only the Read tool.
+set -l repo_real (realpath $repo)
+set -l read_deny
+for dir in $HOME/repos/*/ $HOME/orca/workspaces/*/*/ $HOME/orca/projects/*/
+    set -l real (realpath $dir); or continue
+    # Skip this checkout and its ancestors: both make "$repo_real/" match "$real/*".
+    string match -q -- "$real/*" "$repo_real/"; and continue
+    set -a read_deny "Read(/$real/**)"
+end
+set -l deny_json (jq -cn '$ARGS.positional | unique' --args $read_deny); or exit 2
+
 set -l filter '
   def fix: if (.command // "") | startswith($old)
            then .command = $new + .command[($old | length):] else . end;
@@ -73,8 +91,11 @@ set -l filter '
         | select((.value | length) > 0)
       )
     )
-  end'
-jq --arg old "$prod/hooks/" --arg new "$eval_home/hooks/" $filter $prod/settings.json > $eval_home/settings.json.tmp
+  end
+  | if ($deny | length) == 0 then . else
+      .permissions.deny = ((.permissions.deny // []) as $have | $have + ($deny - $have))
+    end'
+jq --arg old "$prod/hooks/" --arg new "$eval_home/hooks/" --argjson deny "$deny_json" $filter $prod/settings.json > $eval_home/settings.json.tmp
 or begin
     rm -f $eval_home/settings.json.tmp
     echo "ERROR: could not derive $eval_home/settings.json" >&2

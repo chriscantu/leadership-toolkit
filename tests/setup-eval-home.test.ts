@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 // Tests for bin/setup-eval-home.fish against a fixture HOME. Never touches
 // the real ~/.claude-eval (it holds the user's eval login).
@@ -140,5 +140,73 @@ describe("setup-eval-home.fish", () => {
     expect(r.exitCode).toBe(0);
     expect(r.stderr).not.toContain("rules-shadow.sh is not registered");
     expect(existsSync(join(evalHome, "rules", "execution-mode.md"))).toBe(false);
+  });
+});
+
+// Eval sessions must not read the maintainer's other projects. The fixture HOME
+// links the real checkout in as one of the projects so the script can tell it
+// apart by realpath.
+describe("setup-eval-home.fish read-deny for other projects", () => {
+  const denyFor = (dir: string) => `Read(/${realpathSync(dir)}/**)`;
+  const deny = (): string[] => settings().permissions?.deny ?? [];
+  const writeProdSettings = (extra: Record<string, unknown>) =>
+    writeFileSync(join(home, ".claude", "settings.json"), JSON.stringify({ model: "opus", ...extra }));
+
+  function makeProjects() {
+    const p = {
+      repoSibling: join(home, "repos", "other-project"),
+      wtSibling: join(home, "orca", "workspaces", "other-project", "wt-1"),
+      wtSameRepo: join(home, "orca", "workspaces", "this-repo", "wt-2"),
+      orcaProject: join(home, "orca", "projects", "another-project"),
+    };
+    for (const d of Object.values(p)) mkdirSync(d, { recursive: true });
+    symlinkSync(REPO, join(home, "repos", "checkout-under-test"));
+    symlinkSync(REPO, join(home, "orca", "workspaces", "this-repo", "checkout-under-test"));
+    writeFileSync(join(home, "repos", "not-a-dir.txt"), "x");
+    return p;
+  }
+
+  test("denies reads of sibling projects under repos/, orca/workspaces/*/ and orca/projects/", () => {
+    const p = makeProjects();
+    expect(run().exitCode).toBe(0);
+    for (const d of Object.values(p)) expect(deny()).toContain(denyFor(d));
+  });
+
+  test("never denies the checkout under test or a file", () => {
+    makeProjects();
+    run();
+    expect(deny().some((r) => r.includes(realpathSync(REPO)))).toBe(false);
+    expect(deny().some((r) => r.includes("not-a-dir.txt"))).toBe(false);
+  });
+
+  test("never denies a folder that contains the checkout", () => {
+    makeProjects();
+    symlinkSync(dirname(REPO), join(home, "repos", "checkout-parent"));
+    run();
+    expect(deny()).not.toContain(denyFor(dirname(REPO)));
+  });
+
+  test("keeps existing deny rules and other permissions", () => {
+    const p = makeProjects();
+    writeProdSettings({ permissions: { allow: ["Bash(ls:*)"], deny: ["Bash(rm -rf *)"] } });
+    run();
+    expect(settings().permissions.allow).toEqual(["Bash(ls:*)"]);
+    expect(deny()[0]).toBe("Bash(rm -rf *)");
+    expect(deny()).toContain(denyFor(p.repoSibling));
+  });
+
+  test("re-running adds no duplicates, even for a rule production already has", () => {
+    const p = makeProjects();
+    writeProdSettings({ permissions: { deny: [denyFor(p.repoSibling)] } });
+    run();
+    const first = deny();
+    expect(run().exitCode).toBe(0);
+    expect(deny()).toEqual(first);
+    expect(new Set(first).size).toBe(first.length);
+  });
+
+  test("a HOME with no repos/ or orca/ still works and adds no rules", () => {
+    expect(run().exitCode).toBe(0);
+    expect(deny()).toEqual([]);
   });
 });
