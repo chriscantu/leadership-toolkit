@@ -15,13 +15,32 @@
  * from the child env, matching bin/redgreen.fish). The eval folder's CLAUDE.md
  * must link to this checkout: run `fish bin/setup-eval-home.fish` from here first.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { ARMS, BAKEOFF_ARMS, type Arm, type BakeoffArm, armPlan, bakeoffPlan, withArm } from "./arms.ts";
 
 export { installSignalRestore } from "./arms.ts";
+
+export interface ChildResult { status: number | null; stdout: string; stderr: string }
+
+/**
+ * Runs a command and collects its output. Asynchronous on purpose: a blocking
+ * spawn keeps withArm's SIGINT/SIGTERM handler from running until the child
+ * exits, by which time the handler is gone and the signal is dropped.
+ */
+export function runChild(cmd: string[], opts: { cwd: string; env: Record<string, string | undefined> }): Promise<ChildResult> {
+  return new Promise((done, fail) => {
+    const child = spawn(cmd[0], cmd.slice(1), { ...opts, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (d: string) => { stdout += d; });
+    child.stderr.setEncoding("utf8").on("data", (d: string) => { stderr += d; });
+    child.on("error", fail);
+    child.on("close", (status) => done({ status, stdout, stderr }));
+  });
+}
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -61,15 +80,13 @@ async function main(): Promise<void> {
       const before = suiteFiles();
       const status = await withArm(planFor(arm), async (plan) => {
         console.log(`\n=== arm ${arm} · run ${k}/${runs} · suite ${plan.suite}${dryRun ? " · dry-run" : ""}`);
-        const r = spawnSync("bun", ["run", join(repo, "tests/eval-runner-v2.ts"), plan.suite, "--concurrency", "1", ...(dryRun ? ["--dry-run"] : [])], {
+        const r = await runChild(["bun", "run", join(repo, "tests/eval-runner-v2.ts"), plan.suite, "--concurrency", "1", ...(dryRun ? ["--dry-run"] : [])], {
           cwd: repo,
           env: { ...baseEnv, ...plan.env },
-          stdio: ["ignore", "pipe", "pipe"],
-          encoding: "utf8",
         });
         const outDir = join(resultsDir, prefix, arm, `run-${k}`);
         mkdirSync(outDir, { recursive: true });
-        writeFileSync(join(outDir, "runner.log"), `${r.stdout ?? ""}\n--- stderr ---\n${r.stderr ?? ""}`);
+        writeFileSync(join(outDir, "runner.log"), `${r.stdout}\n--- stderr ---\n${r.stderr}`);
         for (const f of suiteFiles()) if (!before.has(f)) renameSync(join(resultsDir, f), join(outDir, f));
         return r.status;
       });

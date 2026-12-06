@@ -243,6 +243,27 @@ describe("bake-off arms", () => {
     expect(process.listeners("SIGINT")).toEqual(before);
   });
 
+  test("a real SIGINT during a run restores every link and exits 130", async () => {
+    const { home, orig } = fakeEvalHome();
+    const originals: Record<string, string> = { "rules/think-before-coding.md": orig };
+    for (const r of ["planning-pipeline", "pressure-framing-floor", "skip-contract", "fat-marker-sketch"]) {
+      symlinkSync(join(repo, `rules/${r}.md`), join(home, `rules/${r}.md`));
+      originals[`rules/${r}.md`] = join(repo, `rules/${r}.md`);
+    }
+    for (const s of ["define-the-problem", "systems-analysis", "fat-marker-sketch"]) {
+      symlinkSync(join(repo, `skills/${s}`), join(home, `skills/${s}`));
+      originals[`skills/${s}`] = join(repo, `skills/${s}`);
+    }
+    const proc = Bun.spawn(["bun", join(repo, "tests/data/deepen-arms/signal-child.ts"), home], { stdout: "pipe", stderr: "pipe" });
+    const deadline = Date.now() + 5000;
+    while (!isLink(join(home, "skills/deepen")) && Date.now() < deadline) await Bun.sleep(20);
+    expect(isLink(join(home, "skills/deepen"))).toBe(true);
+    proc.kill("SIGINT");
+    expect(await proc.exited).toBe(130);
+    for (const [rel, target] of Object.entries(originals)) expect(readlinkSync(join(home, rel))).toBe(target);
+    expect(isLink(join(home, "skills/deepen"))).toBe(false);
+  }, 10000);
+
   test("vendored Pocock files are byte-for-byte the commit-pinned upstream copies", () => {
     // Git blob SHAs reported by the GitHub contents API at the pinned commit when
     // the copy was made (2026-12-06). A git blob SHA covers every byte, so no
