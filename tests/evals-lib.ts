@@ -103,6 +103,7 @@ export interface Turn {
  * Multi-turn only. After the scripted turns, keep sending `prompt` until a
  * file matching one of `files` (globs relative to the scratch folder) exists,
  * or until `max_turns` turns have run in total, scripted turns included.
+ * Files the eval's `scratch_decoy` seeded never count as present.
  */
 export interface RepeatUntil {
   readonly files: readonly string[];
@@ -154,7 +155,7 @@ export interface Eval {
   repeat_until?: RepeatUntil;
   /** Globs relative to the scratch folder. Matching files are copied into
    *  the transcript's `## Captured files` section before the folder is
-   *  deleted. Both shapes. */
+   *  deleted; files the eval's `scratch_decoy` seeded are skipped. Both shapes. */
   capture_files?: string[];
 }
 

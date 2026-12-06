@@ -309,7 +309,7 @@ describe("grading helpers", () => {
   });
 });
 
-const SPEC_FILES = ["SPEC.md", "issues/*.md", ".scratch/*/spec.md", ".scratch/*/issues/*.md", "docs/superpowers/specs/*.md"];
+const SPEC_FILES = ["**/*.md"];
 
 describe("bake-off suites", () => {
   const prefix: Record<string, string> = {

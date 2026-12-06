@@ -26,7 +26,7 @@
 import { execSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EvalConfigError, evalConfigEnv } from "./eval-config.ts";
 import {
@@ -165,27 +165,36 @@ export interface CapturedFile {
   readonly content: string;
 }
 
-function globMatches(dir: string, patterns: readonly string[]): string[] {
+/**
+ * Relative paths under `dir` matching any of `patterns`, sorted. Paths in
+ * `seeded` (the eval's `scratch_decoy` keys) are dropped: a file the runner
+ * planted is never the model's output, even when a broad `.md` glob matches it.
+ */
+function globMatches(dir: string, patterns: readonly string[], seeded: readonly string[]): string[] {
+  const skip = new Set(seeded.map((p) => posix.normalize(p)));
   const found = new Set<string>();
   for (const pattern of patterns) {
     // dot: true — specs can live under dot folders such as .scratch/, which Bun.Glob skips by default.
-    for (const rel of new Bun.Glob(pattern).scanSync({ cwd: dir, onlyFiles: true, dot: true })) found.add(rel);
+    for (const rel of new Bun.Glob(pattern).scanSync({ cwd: dir, onlyFiles: true, dot: true })) {
+      if (!skip.has(rel)) found.add(rel);
+    }
   }
   return [...found].sort();
 }
 
-/** True when any file under `dir` matches one of `patterns`: the repeat loop's stop check. */
-export function watchedFilesPresent(dir: string, patterns: readonly string[]): boolean {
-  return globMatches(dir, patterns).length > 0;
+/** True when any file under `dir` matches one of `patterns`, seeded files aside: the repeat loop's stop check. */
+export function watchedFilesPresent(dir: string, patterns: readonly string[], seeded: readonly string[] = []): boolean {
+  return globMatches(dir, patterns, seeded).length > 0;
 }
 
 /**
- * Read every file under `dir` that matches one of `patterns`, sorted by path.
- * A file that can't be read gets an error note as its content instead of
- * throwing: a throw here would abort every remaining eval in the run.
+ * Read every file under `dir` that matches one of `patterns`, sorted by path,
+ * skipping the paths in `seeded`. A file that can't be read gets an error note
+ * as its content instead of throwing: a throw here would abort every remaining
+ * eval in the run.
  */
-export function captureFiles(dir: string, patterns: readonly string[]): CapturedFile[] {
-  return globMatches(dir, patterns).map((rel) => {
+export function captureFiles(dir: string, patterns: readonly string[], seeded: readonly string[] = []): CapturedFile[] {
+  return globMatches(dir, patterns, seeded).map((rel) => {
     try {
       return { path: rel, content: readFileSync(join(dir, rel), "utf8") };
     } catch (err) {
@@ -193,6 +202,9 @@ export function captureFiles(dir: string, patterns: readonly string[]): Captured
     }
   });
 }
+
+/** The relative paths an eval's `scratch_decoy` seeds; excluded from watch and capture. */
+const seededPaths = (decoy: ValidatedScratchDecoy | undefined): string[] => Object.keys(decoy ?? {});
 
 /**
  * Render the `## Captured files` section. Each file's fence is one backtick
@@ -486,7 +498,7 @@ async function runClaude(
       return { stdout: "", stderr: "", exitCode: null, failure: msg };
     }
     const run = await spawnClaudeCliAsync(cliBaseArgs(process.env), prompt, ownCwd, env);
-    return capture ? { ...run, capturedFiles: captureFiles(ownCwd, capture) } : run;
+    return capture ? { ...run, capturedFiles: captureFiles(ownCwd, capture, seededPaths(decoy)) } : run;
   } finally {
     if (!cwd) {
       try {
@@ -526,7 +538,7 @@ async function runClaudeChain(
   const scratchDir = mkdtempSync(join(tmpdir(), "claude-eval-chain-"));
   try {
     const run = await runChainTurns(scratchDir, scripted, decoy, repeat);
-    return capture ? { ...run, capturedFiles: captureFiles(scratchDir, capture) } : run;
+    return capture ? { ...run, capturedFiles: captureFiles(scratchDir, capture, seededPaths(decoy)) } : run;
   } finally {
     try {
       rmSync(scratchDir, { recursive: true, force: true });
@@ -567,7 +579,7 @@ async function runChainTurns(
   // Turns 2..N: resume. Files are checked after every turn so a chain whose
   // watched file already exists sends no repeat turns.
   for (let i = 1; ; i++) {
-    const filesPresent = repeat !== undefined && watchedFilesPresent(scratchDir, repeat.files);
+    const filesPresent = repeat !== undefined && watchedFilesPresent(scratchDir, repeat.files, seededPaths(decoy));
     const prompt = nextTurnPrompt(i, scripted, repeat, filesPresent);
     if (prompt === null) break;
     prompts.push(prompt);

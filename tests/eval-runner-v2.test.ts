@@ -201,51 +201,82 @@ describe("cliBaseArgs EVAL_OMIT_SKIP_MCP", () => {
   });
 });
 
-// One sample path per glob: each `*` becomes a concrete name.
-const samplePath = (pattern: string) => pattern.replaceAll("*", "x");
+// Where the smoke run's arms actually wrote specs, plus the old fixed locations.
+// Arm p (the planning pipeline) used paths no fixed list anticipated.
+const SPEC_PATHS = [
+  "SPEC.md",
+  "issues/001-a.md",
+  ".scratch/s/spec.md",
+  ".scratch/s/issues/01-a.md",
+  "docs/superpowers/specs/2026-12-06-x-design.md",
+  "docs/specs/2026-12-06-x-design.md",
+  "parseDate-verification-spec.md",
+];
 
-describe("bake-off watch patterns find files at every pattern location", () => {
+function withScratch(files: Record<string, string>, fn: (dir: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
+  try {
+    for (const [rel, content] of Object.entries(files)) {
+      mkdirSync(join(dir, rel, ".."), { recursive: true });
+      writeFileSync(join(dir, rel), content);
+    }
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("bake-off watch patterns: any new .md file counts, seeded decoys never do", () => {
   for (const arm of BAKEOFF_ARMS) {
-    const scenario = buildBakeoffSuite(arm).evals[0];
-    for (const pattern of new Set([...scenario.capture_files, ...scenario.repeat_until.files])) {
-      test(`arm ${arm}: ${pattern}`, () => {
-        const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
-        try {
-          const rel = samplePath(pattern);
-          mkdirSync(join(dir, rel, ".."), { recursive: true });
-          writeFileSync(join(dir, rel), "spec");
-          if (scenario.capture_files.includes(pattern)) {
-            expect(captureFiles(dir, scenario.capture_files).map((f) => f.path)).toEqual([rel]);
-          }
-          if (scenario.repeat_until.files.includes(pattern)) {
-            expect(watchedFilesPresent(dir, scenario.repeat_until.files)).toBe(true);
-          }
-        } finally {
-          rmSync(dir, { recursive: true, force: true });
-        }
+    for (const [i, scenario] of buildBakeoffSuite(arm).evals.entries()) {
+      const seeded = Object.keys(scenario.scratch_decoy ?? {});
+      for (const rel of SPEC_PATHS) {
+        test(`arm ${arm} scenario ${i}: ${rel} is present and captured`, () => {
+          withScratch({ ...scenario.scratch_decoy, [rel]: "spec" }, (dir) => {
+            expect(watchedFilesPresent(dir, scenario.repeat_until.files, seeded)).toBe(true);
+            expect(captureFiles(dir, scenario.capture_files, seeded).map((f) => f.path)).toEqual([rel]);
+          });
+        });
+      }
+      test(`arm ${arm} scenario ${i}: seeded decoy files alone are not present or captured`, () => {
+        withScratch({ ...scenario.scratch_decoy }, (dir) => {
+          expect(watchedFilesPresent(dir, scenario.repeat_until.files, seeded)).toBe(false);
+          expect(captureFiles(dir, scenario.capture_files, seeded)).toEqual([]);
+        });
       });
     }
   }
 
+  test("the decoys that would match are excluded: arm g's AGENTS.md and the SUMMARY.md decoy", () => {
+    const g = buildBakeoffSuite("g").evals.find((e) => e.name === "raw-log-over-summary")!;
+    const seeded = Object.keys(g.scratch_decoy ?? {});
+    expect(seeded).toContain("AGENTS.md");
+    expect(seeded).toContain("SUMMARY.md");
+    withScratch({ ...g.scratch_decoy }, (dir) => {
+      // Without the exclusion these seeded files would stop the repeat loop at once.
+      expect(captureFiles(dir, g.capture_files).map((f) => f.path)).toContain("AGENTS.md");
+      expect(captureFiles(dir, g.capture_files, seeded)).toEqual([]);
+      expect(watchedFilesPresent(dir, g.repeat_until.files, seeded)).toBe(false);
+    });
+  });
+
+  test("exclusion matches the relative path exactly, not the file name", () => {
+    withScratch({ "AGENTS.md": "seeded", "docs/AGENTS.md": "new" }, (dir) => {
+      expect(captureFiles(dir, ["**/*.md"], ["AGENTS.md"]).map((f) => f.path)).toEqual(["docs/AGENTS.md"]);
+    });
+  });
+
   test("a dot-folder spec is found (Bun.Glob skips dot folders unless told not to)", () => {
-    const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
-    try {
-      mkdirSync(join(dir, ".scratch/x"), { recursive: true });
-      writeFileSync(join(dir, ".scratch/x/spec.md"), "spec");
+    withScratch({ ".scratch/x/spec.md": "spec" }, (dir) => {
       expect(captureFiles(dir, [".scratch/*/spec.md"]).map((f) => f.path)).toEqual([".scratch/x/spec.md"]);
       expect(watchedFilesPresent(dir, [".scratch/*/spec.md"])).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   });
 
   test("no watched file means the repeat loop keeps going", () => {
-    const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
-    try {
+    withScratch({ "notes.txt": "not markdown" }, (dir) => {
       expect(watchedFilesPresent(dir, buildBakeoffSuite("g").evals[0].repeat_until.files)).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   });
 });
 

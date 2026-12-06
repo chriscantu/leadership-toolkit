@@ -81,7 +81,7 @@ The bake-off compares four ways to turn a task into a spec:
 | g | Matt Pocock's `/grill-me`, then `/to-spec`, with the pipeline removed |
 | n | A one-line "interview me, then write SPEC.md" prompt, with the pipeline removed |
 
-Each session is a chain of turns. After the scripted turns, the same reply repeats until a spec file exists or 5 turns pass. Every arm watches the same spec files: `SPEC.md`, `issues/*.md`, `.scratch/*/spec.md`, `.scratch/*/issues/*.md`, and `docs/superpowers/specs/*.md`. The full run is 4 arms × 5 scenarios × 5 runs = 100 sessions. The decision rule is in the design spec, section 4 (`docs/superpowers/specs/2026-12-06-deepen-workflow-design.md`).
+Each session is a chain of turns. After the scripted turns, the same reply repeats until a spec file exists or 5 turns pass. Every arm uses the same rule for what counts as the spec: any `.md` file the session writes anywhere in its scratch folder, dot folders included. Files the scenario seeded (arm g's `AGENTS.md` and `docs/agents/`, the `SUMMARY.md` decoy) never count. So any other `.md` file a session writes, such as notes, also stops the repeat turns and lands in the packet. The full run is 4 arms × 5 scenarios × 5 runs = 100 sessions. The decision rule is in the design spec, section 4 (`docs/superpowers/specs/2026-12-06-deepen-workflow-design.md`).
 
 Run every step in your own terminal (fish), from this checkout.
 
