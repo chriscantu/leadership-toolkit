@@ -92,6 +92,15 @@ describe("decide (spec §4 decision rule)", () => {
     expect(r.winner).toBe("n");
   });
 
+  test("tie with equal tokens too: BAKEOFF_ARMS order decides, and reasons say so", () => {
+    const s = base();
+    s.d = arm(7, { tokens: 150_000 });
+    s.n = arm(7, { tokens: 150_000 });
+    const r = decide(s);
+    expect(r.winner).toBe("d");
+    expect(r.reasons.d.join("\n")).toMatch(/arm order/);
+  });
+
   test("top two separated (interval excludes 0) → highest mean wins even if pricier", () => {
     const s = base();
     s.d = arm(8, { tokens: 150_000 });
@@ -364,5 +373,11 @@ describe("fillSlots (unblind --bakeoff slot fill, R17)", () => {
     grades.delete("ID-7");
     grades.delete("ID-42");
     expect(() => fillSlots(key, grades, 5, scenarios)).toThrow(/ID-7.*ID-42|ID-42.*ID-7/);
+  });
+
+  test("two key ids for the same arm/run/scenario throw instead of one overwriting the other", () => {
+    const key = fullKey();
+    key["ID-dup"] = entry("g", 2, "s3");
+    expect(() => fillSlots(key, gradeAll(key), 5, scenarios)).toThrow(/g\/run-2\/s3.*ID-dup|ID-dup.*g\/run-2\/s3/);
   });
 });

@@ -188,6 +188,7 @@ export function bootstrapDiffInterval(
   };
   const diffs = Array.from({ length: opts.iters }, () => resampleMean(a) - resampleMean(b)).sort((x, y) => x - y);
   const tail = (1 - opts.level) / 2;
+  // Floor for the low index and ceil for the high one round outward, so the interval is never narrower than asked.
   const lo = diffs[Math.floor(tail * (opts.iters - 1))];
   const hi = diffs[Math.ceil((1 - tail) * (opts.iters - 1))];
   return [lo, hi];

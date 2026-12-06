@@ -68,7 +68,13 @@ export function fillSlots(
 ): { slots: RunSlot[]; filled: string[] } {
   const ungraded = Object.keys(key).filter((id) => !grades.has(id));
   if (ungraded.length > 0) throw new Error(`no grade for key ids: ${ungraded.join(", ")}`);
-  const idBySlot = new Map(Object.entries(key).map(([id, k]) => [`${k.arm}/${k.run}/${k.scenario}`, id]));
+  const idBySlot = new Map<string, string>();
+  for (const [id, k] of Object.entries(key)) {
+    const slot = `${k.arm}/${k.run}/${k.scenario}`;
+    const prior = idBySlot.get(slot);
+    if (prior !== undefined) throw new Error(`two key ids for ${slot}: ${prior}, ${id}`);
+    idBySlot.set(slot, id);
+  }
   const slots: RunSlot[] = [];
   const filled: string[] = [];
   for (const arm of BAKEOFF_ARMS) {
@@ -125,6 +131,8 @@ export function decide(scores: Record<BakeoffArm, ArmScores>): { winner: Bakeoff
     reasons.p.push("no arm qualified: keep p");
     return { winner: "p", qualified, reasons };
   }
+  // The sort is stable, so equal means keep BAKEOFF_ARMS order. A tie goes to lower median
+  // tokens; if tokens are equal too, that order (d, g, n) decides.
   const ranked = [...qualified].sort((a, b) => mean(scores[b].totals) - mean(scores[a].totals));
   const [top, second] = ranked;
   if (second === undefined) {
@@ -135,6 +143,8 @@ export function decide(scores: Record<BakeoffArm, ArmScores>): { winner: Bakeoff
   const tie = lo <= 0 && hi >= 0;
   const winner = tie && scores[second].medianInputTokens < scores[top].medianInputTokens ? second : top;
   const versus = `${top} − ${second} interval [${fmt(lo)}, ${fmt(hi)}]`;
-  reasons[winner].push(tie ? `wins: ${versus} includes 0, so the lower median tokens wins` : `wins: highest mean total; ${versus} excludes 0`);
+  const sameTokens = scores[second].medianInputTokens === scores[top].medianInputTokens;
+  const tieRule = sameTokens ? `median tokens are equal too, so arm order (${BAKEOFF_ARMS.join(", ")}) decides` : "the lower median tokens wins";
+  reasons[winner].push(tie ? `wins: ${versus} includes 0, so ${tieRule}` : `wins: highest mean total; ${versus} excludes 0`);
   return { winner, qualified, reasons };
 }
