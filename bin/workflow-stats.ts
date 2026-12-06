@@ -9,6 +9,8 @@ export type Workflow = "deepen" | "grilling" | "pipeline" | "anthropic-interview
 
 export interface TranscriptEvent {
   type?: string;
+  /** Set on text the harness injects (skill bodies, caveats), which no human typed. */
+  isMeta?: boolean;
   message?: {
     id?: string;
     role?: string;
@@ -42,6 +44,9 @@ interface ToolUse {
 
 const WORKFLOW_ORDER: Workflow[] = ["deepen", "grilling", "pipeline", "anthropic-interview", "none"];
 const INTERVIEW_RE = /interview me until you could write the spec/i;
+// A slash command the user types is logged as user text, not as a Skill tool call.
+// /deepen is user-invoked only, so this is its one trace. Names map to workflows below.
+const TYPED_COMMAND_RE = /<command-name>\/(deepen|grill-me|grilling|define-the-problem)<\/command-name>/g;
 const CORRECTION_RE = /^(no|nope|that's not|that is not|wrong|actually|stop|don't)\b/i;
 
 function contentBlocks(e: TranscriptEvent): Record<string, unknown>[] {
@@ -55,7 +60,7 @@ function toolUses(e: TranscriptEvent): ToolUse[] {
 }
 
 function userText(e: TranscriptEvent): string | null {
-  if (e.type !== "user") return null;
+  if (e.type !== "user" || e.isMeta) return null;
   const c = e.message?.content;
   if (typeof c === "string") return c;
   const blocks = contentBlocks(e);
@@ -86,7 +91,9 @@ export function classifySession(events: TranscriptEvent[]): Workflow {
       if (t.name === "Skill" && t.input?.skill) skills.add(t.input.skill);
     }
     const text = userText(e);
-    if (text && INTERVIEW_RE.test(text)) interview = true;
+    if (!text) continue;
+    if (INTERVIEW_RE.test(text)) interview = true;
+    for (const [, name] of text.matchAll(TYPED_COMMAND_RE)) skills.add(name);
   }
   if (skills.has("deepen")) return "deepen";
   if (["grilling", "grill-me", "grill-with-docs"].some((s) => skills.has(s))) return "grilling";
@@ -137,7 +144,7 @@ export function sessionMetrics(dir: string, sessionFile: string): SessionMetrics
     for (const t of toolUses(e)) {
       const isEdit = t.name === "Edit" || t.name === "Write";
       if (isEdit && m.userTurnsBeforeFirstEdit === null) m.userTurnsBeforeFirstEdit = userTurns;
-      if (t.name === "Write" && t.input?.file_path?.endsWith("SPEC.md")) m.specWritten = true;
+      if (t.name === "Write" && /(^|\/)spec\.md$/i.test(t.input?.file_path ?? "")) m.specWritten = true;
     }
   }
 

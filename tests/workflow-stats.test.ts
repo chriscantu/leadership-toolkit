@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   classifySession,
@@ -22,6 +24,29 @@ describe("classifySession", () => {
   ])("%s -> %s", (file, want) => {
     expect(classifySession(events(file))).toBe(want as never);
   });
+
+  // A user-typed slash command is logged as user text, not as a Skill tool call.
+  const typed = (name: string) => [
+    { type: "user", message: { role: "user", content: `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n<command-args>x</command-args>` } },
+  ];
+  test.each([
+    ["deepen", "deepen"],
+    ["grill-me", "grilling"],
+    ["grilling", "grilling"],
+    ["define-the-problem", "pipeline"],
+  ])("typed /%s -> %s", (name, want) => {
+    expect(classifySession(typed(name))).toBe(want as never);
+  });
+
+  test("typed command in a text-block user message is found too", () => {
+    const e = { type: "user", message: { role: "user", content: [{ type: "text", text: "<command-name>/deepen</command-name>" }] } };
+    expect(classifySession([e])).toBe("deepen");
+  });
+
+  test("an unrelated typed command, or the name in plain prose, does not classify", () => {
+    expect(classifySession(typed("deepen-other"))).toBe("none");
+    expect(classifySession([{ type: "user", message: { role: "user", content: "can you deepen this?" } }])).toBe("none");
+  });
 });
 
 describe("sessionMetrics", () => {
@@ -34,6 +59,32 @@ describe("sessionMetrics", () => {
     expect(m.corrections).toBe(1);
     expect(m.specWritten).toBe(true);
     expect(m.userTurnsBeforeFirstEdit).toBe(3);
+  });
+
+  test("harness-injected isMeta messages are not user turns or corrections", () => {
+    const meta = { type: "user", isMeta: true, message: { role: "user", content: "No: injected skill body" } };
+    const human = { type: "user", message: { role: "user", content: "go" } };
+    const write = { type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "/x/a.ts" } }] } };
+    const dir = mkdtempSync(join(tmpdir(), "wf-meta-"));
+    try {
+      writeFileSync(join(dir, "s.jsonl"), [meta, human, write].map((e) => JSON.stringify(e)).join("\n"));
+      const m = sessionMetrics(dir, "s.jsonl");
+      expect(m.userTurnsBeforeFirstEdit).toBe(1);
+      expect(m.corrections).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a lowercase spec.md counts as a written spec", () => {
+    const write = { type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "/x/.scratch/a/spec.md" } }] } };
+    const dir = mkdtempSync(join(tmpdir(), "wf-spec-"));
+    try {
+      writeFileSync(join(dir, "s.jsonl"), JSON.stringify(write));
+      expect(sessionMetrics(dir, "s.jsonl").specWritten).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("counts user turns before first Edit", () => {
