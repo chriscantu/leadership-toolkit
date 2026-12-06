@@ -10,6 +10,7 @@ export type Workflow = "deepen" | "grilling" | "pipeline" | "anthropic-interview
 export interface TranscriptEvent {
   type?: string;
   message?: {
+    id?: string;
     role?: string;
     content?: unknown;
     usage?: Record<string, number | undefined>;
@@ -115,12 +116,14 @@ export function sessionMetrics(dir: string, sessionFile: string): SessionMetrics
     skippedLines: main.skipped,
   };
 
+  // One API response is written as several assistant lines sharing message.id
+  // with identical usage; keep the last line per id so it counts once.
+  const usageByKey = new Map<string, Record<string, number | undefined>>();
+  let anonymous = 0;
   const addUsage = (e: TranscriptEvent) => {
     const u = e.message?.usage;
     if (e.type !== "assistant" || !u) return;
-    m.inputFresh += u.input_tokens ?? 0;
-    m.inputCached += (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-    m.output += u.output_tokens ?? 0;
+    usageByKey.set(e.message?.id ?? `anon-${anonymous++}`, u);
   };
 
   let userTurns = 0;
@@ -142,6 +145,11 @@ export function sessionMetrics(dir: string, sessionFile: string): SessionMetrics
     const sub = readEvents(f);
     m.skippedLines += sub.skipped;
     sub.events.forEach(addUsage);
+  }
+  for (const u of usageByKey.values()) {
+    m.inputFresh += u.input_tokens ?? 0;
+    m.inputCached += (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+    m.output += u.output_tokens ?? 0;
   }
   return m;
 }

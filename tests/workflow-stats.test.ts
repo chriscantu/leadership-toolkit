@@ -46,6 +46,13 @@ describe("sessionMetrics", () => {
     expect(m.specWritten).toBe(false);
   });
 
+  test("counts usage once per message.id", () => {
+    const m = sessionMetrics(DIR, "session-dupes.jsonl");
+    expect(m.inputFresh).toBe(11);
+    expect(m.inputCached).toBe(55);
+    expect(m.output).toBe(44);
+  });
+
   test("skips a cut-off final line and keeps correct totals", () => {
     const m = sessionMetrics(DIR, "session-truncated.jsonl");
     expect(m.skippedLines).toBe(1);
