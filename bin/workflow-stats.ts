@@ -27,6 +27,8 @@ export interface SessionMetrics {
   userTurnsBeforeFirstEdit: number | null;
   corrections: number;
   specWritten: boolean;
+  /** Another workflow's session that also ran problem definition (see pipelineAlsoRan). */
+  alsoPipeline: boolean;
   skippedLines: number;
 }
 
@@ -83,7 +85,8 @@ export function readEvents(file: string): { events: TranscriptEvent[]; skipped: 
   return { events, skipped };
 }
 
-export function classifySession(events: TranscriptEvent[]): Workflow {
+/** Skills a session used (called or typed), and whether it used Anthropic's interview prompt. */
+function sessionSignals(events: TranscriptEvent[]): { skills: Set<string>; interview: boolean } {
   const skills = new Set<string>();
   let interview = false;
   for (const e of events) {
@@ -95,6 +98,19 @@ export function classifySession(events: TranscriptEvent[]): Workflow {
     if (INTERVIEW_RE.test(text)) interview = true;
     for (const [, name] of text.matchAll(TYPED_COMMAND_RE)) skills.add(name);
   }
+  return { skills, interview };
+}
+
+/**
+ * True when a session classified as another workflow also ran problem definition.
+ * Flags /deepen sessions where the pipeline took over too, which would blur the comparison.
+ */
+export function pipelineAlsoRan(events: TranscriptEvent[]): boolean {
+  return classifySession(events) !== "pipeline" && sessionSignals(events).skills.has("define-the-problem");
+}
+
+export function classifySession(events: TranscriptEvent[]): Workflow {
+  const { skills, interview } = sessionSignals(events);
   if (skills.has("deepen")) return "deepen";
   if (["grilling", "grill-me", "grill-with-docs"].some((s) => skills.has(s))) return "grilling";
   if (skills.has("define-the-problem")) return "pipeline";
@@ -120,6 +136,7 @@ export function sessionMetrics(dir: string, sessionFile: string): SessionMetrics
     userTurnsBeforeFirstEdit: null,
     corrections: 0,
     specWritten: false,
+    alsoPipeline: pipelineAlsoRan(main.events),
     skippedLines: main.skipped,
   };
 
@@ -186,15 +203,15 @@ const fmt = (n: number | null) => (n === null ? "-" : String(Math.round(n * 10) 
 export function renderReport(rows: SessionMetrics[], reviews: ReviewSummary[], usageNote: string): string {
   const out: string[] = ["# Workflow stats", "", `Usage snapshot: ${usageNote}`, ""];
   out.push(
-    "| workflow | sessions | median fresh input | median cached input | median output | median user turns before first edit | corrections (approx.) | specs written | skipped lines |",
-    "|---|---|---|---|---|---|---|---|---|",
+    "| workflow | sessions | median fresh input | median cached input | median output | median user turns before first edit | corrections (approx.) | specs written | skipped lines | also ran pipeline |",
+    "|---|---|---|---|---|---|---|---|---|---|",
   );
   for (const w of WORKFLOW_ORDER) {
     const g = rows.filter((r) => r.workflow === w);
     if (g.length === 0) continue;
     const turns = g.map((r) => r.userTurnsBeforeFirstEdit).filter((n): n is number => n !== null);
     out.push(
-      `| ${w} | ${g.length} | ${fmt(median(g.map((r) => r.inputFresh)))} | ${fmt(median(g.map((r) => r.inputCached)))} | ${fmt(median(g.map((r) => r.output)))} | ${fmt(median(turns))} | ${g.reduce((a, r) => a + r.corrections, 0)} | ${g.filter((r) => r.specWritten).length} | ${g.reduce((a, r) => a + r.skippedLines, 0)} |`,
+      `| ${w} | ${g.length} | ${fmt(median(g.map((r) => r.inputFresh)))} | ${fmt(median(g.map((r) => r.inputCached)))} | ${fmt(median(g.map((r) => r.output)))} | ${fmt(median(turns))} | ${g.reduce((a, r) => a + r.corrections, 0)} | ${g.filter((r) => r.specWritten).length} | ${g.reduce((a, r) => a + r.skippedLines, 0)} | ${g.filter((r) => r.alsoPipeline).length} |`,
     );
   }
   if (reviews.length > 0) {

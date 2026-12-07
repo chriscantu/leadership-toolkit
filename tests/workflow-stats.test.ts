@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   classifySession,
   parseReviewSummary,
+  pipelineAlsoRan,
   renderReport,
   sessionMetrics,
   readEvents,
@@ -46,6 +47,33 @@ describe("classifySession", () => {
   test("an unrelated typed command, or the name in plain prose, does not classify", () => {
     expect(classifySession(typed("deepen-other"))).toBe("none");
     expect(classifySession([{ type: "user", message: { role: "user", content: "can you deepen this?" } }])).toBe("none");
+  });
+});
+
+describe("alsoPipeline (another workflow's session that also ran problem definition)", () => {
+  test.each([
+    ["session-both.jsonl", true],
+    ["session-deepen.jsonl", false],
+    ["session-pipeline.jsonl", false], // the pipeline is this session's own workflow, not an overlap
+    ["session-none.jsonl", false],
+  ])("%s -> %s", (file, want) => {
+    expect(sessionMetrics(DIR, file).alsoPipeline).toBe(want);
+  });
+
+  test("a typed /define-the-problem inside a /deepen session counts as overlap", () => {
+    const typed = (name: string) => ({
+      type: "user",
+      message: { role: "user", content: `<command-name>/${name}</command-name>` },
+    });
+    expect(pipelineAlsoRan([typed("deepen"), typed("define-the-problem")])).toBe(true);
+    expect(pipelineAlsoRan([typed("deepen")])).toBe(false);
+  });
+
+  test("the report shows the overlap count per workflow", () => {
+    const rows = ["session-both.jsonl", "session-deepen.jsonl"].map((f) => sessionMetrics(DIR, f));
+    const report = renderReport(rows, [], "n/a");
+    expect(report).toContain("also ran pipeline");
+    expect(report).toMatch(/\| deepen \| 2 \|.*\| 1 \|$/m);
   });
 });
 
