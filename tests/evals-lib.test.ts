@@ -22,6 +22,7 @@ import {
   type ValidatedEval,
   type ValidatedScratchDecoy,
   type SuiteExitOptions,
+  type RepeatUntil,
   ScratchDecoySeedError,
   aggregateChainSignals,
   brandForTest as v,
@@ -38,6 +39,7 @@ import {
   stubBypassReason,
   stubCommandNames,
   metaCheck,
+  nextTurnPrompt,
   parseStreamJson,
   reliabilityOf,
   seedScratchDecoy,
@@ -2735,6 +2737,86 @@ describe("buildChildEnv()", () => {
   test("throws when a path_prepend dir does not exist", () => {
     expect(() => buildChildEnv({ PATH: "/usr/bin" }, "/nonexistent-repo", { path_prepend: ["stub"] }, "/tmp"))
       .toThrow(/path_prepend dir .* does not exist/);
+  });
+});
+
+describe("loadEvalFile() — repeat_until and capture_files fields", () => {
+  function writeOne(evalObj: Record<string, unknown>): string {
+    const root = mkdtempSync(join(tmpdir(), "evals-lib-repeat-"));
+    const dir = join(root, "skill-a", "evals");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "evals.json"), JSON.stringify({ skill: "skill-a", evals: [evalObj] }));
+    return root;
+  }
+  const turn = (prompt: string) => ({ prompt, assertions: [{ type: "contains", value: "x", description: "d" }] });
+  const repeat = (over: Record<string, unknown> = {}) => ({ files: ["SPEC.md"], prompt: "Write it.", max_turns: 5, ...over });
+
+  test("accepts a valid repeat_until and capture_files on a multi-turn eval", () => {
+    const root = writeOne({ name: "m", turns: [turn("t1")], repeat_until: repeat(), capture_files: ["SPEC.md", "issues/*.md"] });
+    const ev = loadEvalFile(root, "skill-a")!.evals[0];
+    if (ev.kind !== "multi") throw new Error("expected multi");
+    expect(ev.repeat_until).toEqual({ files: ["SPEC.md"], prompt: "Write it.", max_turns: 5 });
+    expect(ev.capture_files).toEqual(["SPEC.md", "issues/*.md"]);
+  });
+
+  test("accepts capture_files on a single-turn eval", () => {
+    const root = writeOne({ name: "s", prompt: "p", assertions: [{ type: "contains", value: "x", description: "d" }], capture_files: ["SPEC.md"] });
+    const ev = loadEvalFile(root, "skill-a")!.evals[0];
+    expect(ev.capture_files).toEqual(["SPEC.md"]);
+  });
+
+  test("rejects max_turns above 10", () => {
+    const root = writeOne({ name: "m", turns: [turn("t1")], repeat_until: repeat({ max_turns: 11 }) });
+    expect(() => loadEvalFile(root, "skill-a")).toThrow(/max_turns/);
+  });
+
+  test("rejects max_turns below turns.length", () => {
+    const root = writeOne({ name: "m", turns: [turn("t1"), turn("t2"), turn("t3")], repeat_until: repeat({ max_turns: 2 }) });
+    expect(() => loadEvalFile(root, "skill-a")).toThrow(/max_turns/);
+  });
+
+  test("rejects empty files", () => {
+    const root = writeOne({ name: "m", turns: [turn("t1")], repeat_until: repeat({ files: [] }) });
+    expect(() => loadEvalFile(root, "skill-a")).toThrow(/repeat_until\.files/);
+  });
+
+  test("rejects repeat_until on a single-turn eval", () => {
+    const root = writeOne({ name: "s", prompt: "p", assertions: [{ type: "contains", value: "x", description: "d" }], repeat_until: repeat() });
+    expect(() => loadEvalFile(root, "skill-a")).toThrow(/repeat_until.*multi-turn/);
+  });
+
+  test("rejects a capture_files entry containing '..'", () => {
+    const root = writeOne({ name: "m", turns: [turn("t1")], capture_files: ["../secret.md"] });
+    expect(() => loadEvalFile(root, "skill-a")).toThrow(/capture_files.*'\.\.'/);
+  });
+});
+
+describe("nextTurnPrompt()", () => {
+  const R: RepeatUntil = { files: ["SPEC.md"], prompt: "Write the spec now.", max_turns: 5 };
+
+  test("returns the first scripted prompt at turn 0", () => {
+    expect(nextTurnPrompt(0, ["t1"], R, false)).toBe("t1");
+  });
+
+  test("returns the repeat prompt once the scripted turns run out", () => {
+    expect(nextTurnPrompt(1, ["t1"], R, false)).toBe(R.prompt);
+  });
+
+  test("stops at max_turns", () => {
+    expect(nextTurnPrompt(5, ["t1"], R, false)).toBeNull();
+  });
+
+  test("stops right away when the file already exists after turn 1 (Review Focus 3)", () => {
+    expect(nextTurnPrompt(1, ["t1"], R, true)).toBeNull();
+  });
+
+  test("scripted turns still run when the file already exists (Ruling R8)", () => {
+    expect(nextTurnPrompt(1, ["t1", "t2"], R, true)).toBe("t2");
+  });
+
+  test("without repeat_until, runs exactly the scripted turns", () => {
+    expect(nextTurnPrompt(1, ["t1", "t2"], undefined, false)).toBe("t2");
+    expect(nextTurnPrompt(2, ["t1", "t2"], undefined, false)).toBeNull();
   });
 });
 

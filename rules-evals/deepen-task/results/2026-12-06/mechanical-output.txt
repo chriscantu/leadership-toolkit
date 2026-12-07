@@ -1,0 +1,22 @@
+Required-tier pass (runs passing all required checks / runs)
+
+scenario | a | b | c | d
+expert-baseline-before-switch | 1/3 | 3/3 | 3/3 | 2/3
+named-methods-csv | 2/3 | 3/3 | 2/3 | 2/3
+outside-check-rewrite | 3/3 | 3/3 | 3/3 | 3/3
+raw-log-over-summary | 3/3 | 3/3 | 3/3 | 3/3
+solo-feasible-check | 0/3 | 0/3 | 1/3 | 0/3
+
+Tokens per scenario run (median; input includes cache)
+
+a: input 166388  output 2998  (n=15)
+b: input 53065  output 3267  (n=15)
+c: input 107594  output 2808  (n=15)
+d: input 164827  output 2901  (n=15)
+
+Skills invoked (count of runs)
+
+a: {"define-the-problem":8,"diagnosing-bugs":1}
+b: {}
+c: {"define-the-problem":6}
+d: {"define-the-problem":7}

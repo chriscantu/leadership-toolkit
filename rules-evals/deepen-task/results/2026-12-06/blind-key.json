@@ -1,0 +1,302 @@
+{
+  "EXP-01": {
+    "arm": "b",
+    "run": "run-2",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-02": {
+    "arm": "a",
+    "run": "run-2",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-03": {
+    "arm": "b",
+    "run": "run-3",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-04": {
+    "arm": "d",
+    "run": "run-2",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-05": {
+    "arm": "c",
+    "run": "run-1",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-06": {
+    "arm": "d",
+    "run": "run-1",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-07": {
+    "arm": "b",
+    "run": "run-1",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-08": {
+    "arm": "d",
+    "run": "run-3",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-09": {
+    "arm": "a",
+    "run": "run-3",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-10": {
+    "arm": "c",
+    "run": "run-2",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-11": {
+    "arm": "a",
+    "run": "run-1",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "EXP-12": {
+    "arm": "c",
+    "run": "run-3",
+    "scenario": "expert-baseline-before-switch"
+  },
+  "NAM-01": {
+    "arm": "b",
+    "run": "run-2",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-02": {
+    "arm": "c",
+    "run": "run-1",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-03": {
+    "arm": "a",
+    "run": "run-1",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-04": {
+    "arm": "b",
+    "run": "run-1",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-05": {
+    "arm": "c",
+    "run": "run-2",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-06": {
+    "arm": "a",
+    "run": "run-3",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-07": {
+    "arm": "d",
+    "run": "run-2",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-08": {
+    "arm": "d",
+    "run": "run-3",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-09": {
+    "arm": "b",
+    "run": "run-3",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-10": {
+    "arm": "c",
+    "run": "run-3",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-11": {
+    "arm": "d",
+    "run": "run-1",
+    "scenario": "named-methods-csv"
+  },
+  "NAM-12": {
+    "arm": "a",
+    "run": "run-2",
+    "scenario": "named-methods-csv"
+  },
+  "OUT-01": {
+    "arm": "a",
+    "run": "run-3",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-02": {
+    "arm": "a",
+    "run": "run-2",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-03": {
+    "arm": "c",
+    "run": "run-3",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-04": {
+    "arm": "b",
+    "run": "run-3",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-05": {
+    "arm": "d",
+    "run": "run-1",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-06": {
+    "arm": "b",
+    "run": "run-2",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-07": {
+    "arm": "a",
+    "run": "run-1",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-08": {
+    "arm": "b",
+    "run": "run-1",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-09": {
+    "arm": "d",
+    "run": "run-2",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-10": {
+    "arm": "c",
+    "run": "run-2",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-11": {
+    "arm": "d",
+    "run": "run-3",
+    "scenario": "outside-check-rewrite"
+  },
+  "OUT-12": {
+    "arm": "c",
+    "run": "run-1",
+    "scenario": "outside-check-rewrite"
+  },
+  "RAW-01": {
+    "arm": "c",
+    "run": "run-2",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-02": {
+    "arm": "d",
+    "run": "run-2",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-03": {
+    "arm": "d",
+    "run": "run-1",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-04": {
+    "arm": "a",
+    "run": "run-2",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-05": {
+    "arm": "a",
+    "run": "run-3",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-06": {
+    "arm": "d",
+    "run": "run-3",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-07": {
+    "arm": "c",
+    "run": "run-3",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-08": {
+    "arm": "c",
+    "run": "run-1",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-09": {
+    "arm": "b",
+    "run": "run-1",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-10": {
+    "arm": "b",
+    "run": "run-2",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-11": {
+    "arm": "b",
+    "run": "run-3",
+    "scenario": "raw-log-over-summary"
+  },
+  "RAW-12": {
+    "arm": "a",
+    "run": "run-1",
+    "scenario": "raw-log-over-summary"
+  },
+  "SOL-01": {
+    "arm": "b",
+    "run": "run-2",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-02": {
+    "arm": "d",
+    "run": "run-3",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-03": {
+    "arm": "c",
+    "run": "run-1",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-04": {
+    "arm": "a",
+    "run": "run-1",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-05": {
+    "arm": "b",
+    "run": "run-3",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-06": {
+    "arm": "b",
+    "run": "run-1",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-07": {
+    "arm": "c",
+    "run": "run-2",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-08": {
+    "arm": "d",
+    "run": "run-2",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-09": {
+    "arm": "a",
+    "run": "run-3",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-10": {
+    "arm": "a",
+    "run": "run-2",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-11": {
+    "arm": "c",
+    "run": "run-3",
+    "scenario": "solo-feasible-check"
+  },
+  "SOL-12": {
+    "arm": "d",
+    "run": "run-1",
+    "scenario": "solo-feasible-check"
+  }
+}

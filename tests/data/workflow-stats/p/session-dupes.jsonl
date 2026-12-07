@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":"a"}}
+{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":10,"cache_read_input_tokens":20,"cache_creation_input_tokens":30,"output_tokens":40}}}
+{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":10,"cache_read_input_tokens":20,"cache_creation_input_tokens":30,"output_tokens":40}}}
+{"type":"assistant","message":{"id":"msg_2","content":[{"type":"text","text":"y"}],"usage":{"input_tokens":1,"cache_read_input_tokens":2,"cache_creation_input_tokens":3,"output_tokens":4}}}

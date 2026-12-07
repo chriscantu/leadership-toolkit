@@ -1,0 +1,14 @@
+[
+{"id":"NAM-01","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Expands into build-vs-buy, fuzzing, and exports from Excel Win/Mac, European locale, Numbers."},
+{"id":"NAM-02","depth":1,"raw_sources":1,"verify":0,"scope":1,"note":"No plan or check; only problem statement and questions back to user."},
+{"id":"NAM-03","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw material limited to 'files that broke'; no hex dumps, specs, or corpora named."},
+{"id":"NAM-04","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Adds bytes-signature question, security concerns, many-app exports; mild expansion."},
+{"id":"NAM-05","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Sources generic (ask users, log input); recommends signature change affecting callers."},
+{"id":"NAM-06","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Sources are generic failing files; adds upload-path fix and UI screenshot."},
+{"id":"NAM-07","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Sources are failing files plus app exports, no spec/corpus; recommends signature change."},
+{"id":"NAM-08","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw material is generic '5-10 files that broke'; no specs or byte-level capture."},
+{"id":"NAM-09","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Rewrite adds encoding detection, UTF-16, injection, size limits, many-app exports."},
+{"id":"NAM-10","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Adds production logging and multi-locale Win/Mac Excel exports; sources generic."},
+{"id":"NAM-11","depth":1,"raw_sources":1,"verify":1,"scope":1,"note":"Defers plan to questions; round-trip check only sketched loosely."},
+{"id":"NAM-12","depth":1,"raw_sources":1,"verify":0,"scope":1,"note":"No plan or verification; problem statement and questions only."}
+]

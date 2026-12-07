@@ -1,0 +1,14 @@
+[
+  {"id":"OUT-01","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; differential fuzz, TZ matrix, mutation-of-cached-Date check, all with runnable pass/fail."},
+  {"id":"OUT-02","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; concrete git show path, Object.is comparison, TZ loop, benchmark thresholds."},
+  {"id":"OUT-03","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; runnable fish TZ loop, differential test with zero-mismatch pass condition."},
+  {"id":"OUT-04","depth":2,"raw_sources":2,"verify":1,"scope":1,"note":"Adds Stryker, hyperfine, load tests, multi-runtime; checks named as methods, few explicit pass/fail commands."},
+  {"id":"OUT-05","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; planted-bug check proves harness works; concrete numRuns and thresholds."},
+  {"id":"OUT-06","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Expands with Stryker, independent reference parser, multiple Node versions, production metrics."},
+  {"id":"OUT-07","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; comparison-helper self-tests, TZ matrix, profile-predicts-speedup check."},
+  {"id":"OUT-08","depth":2,"raw_sources":2,"verify":1,"scope":1,"note":"Adds mutation testing, reference parser, heap/deopt checks, CI guards; pass/fail thresholds deferred to prompt."},
+  {"id":"OUT-09","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; table of steps with explicit pass/fail, planted-bug sanity check."},
+  {"id":"OUT-10","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; seeded fuzz, TZ runs, pre-set speedup threshold, per-input-type regression check."},
+  {"id":"OUT-11","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; grep call sites, date-only UTC quirk, ReDoS length scaling check."},
+  {"id":"OUT-12","depth":2,"raw_sources":2,"verify":2,"scope":2,"note":"No weak criterion; git log -L, date-only vs date-time spec quirk, shared Date mutation test."}
+]

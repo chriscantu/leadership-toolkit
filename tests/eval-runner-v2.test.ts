@@ -16,7 +16,9 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { CLI_BASE_ARGS, isTransientCliFailure, withCliRetry } from "./eval-runner-v2.ts";
+import { captureFiles, cliBaseArgs, isTransientCliFailure, watchedFilesPresent, withCliRetry, writeTranscript } from "./eval-runner-v2.ts";
+import { BAKEOFF_ARMS } from "../rules-evals/deepen-task/arms.ts";
+import { buildBakeoffSuite } from "../rules-evals/deepen-task/build-suites.ts";
 
 type CliRun = Awaited<ReturnType<typeof withCliRetry>>;
 
@@ -27,11 +29,12 @@ const run = (failure: string | undefined, exitCode: number | null = 0): CliRun =
   failure,
 });
 
-describe("CLI_BASE_ARGS model pin", () => {
+describe("cliBaseArgs model pin", () => {
   test("includes an explicit --model with a non-empty value", () => {
-    const i = CLI_BASE_ARGS.indexOf("--model");
+    const args = cliBaseArgs(process.env);
+    const i = args.indexOf("--model");
     expect(i).toBeGreaterThanOrEqual(0);
-    const model = CLI_BASE_ARGS[i + 1];
+    const model = args[i + 1];
     expect(typeof model).toBe("string");
     expect(model.length).toBeGreaterThan(0);
   });
@@ -182,5 +185,176 @@ describe("withCliRetry", () => {
       return run("spawn error: ENOENT no such file");
     }, 2);
     expect(calls).toBe(1);
+  });
+});
+
+describe("cliBaseArgs EVAL_OMIT_SKIP_MCP", () => {
+  test("includes --mcp-config by default", () => {
+    expect(cliBaseArgs({})).toContain("--mcp-config");
+  });
+
+  test("drops --mcp-config and its value when EVAL_OMIT_SKIP_MCP=1", () => {
+    const withMcp = cliBaseArgs({});
+    const without = cliBaseArgs({ EVAL_OMIT_SKIP_MCP: "1" });
+    expect(without).not.toContain("--mcp-config");
+    expect(without.length).toBe(withMcp.length - 2);
+  });
+});
+
+// Where the smoke run's arms actually wrote specs, plus the old fixed locations.
+// Arm p (the planning pipeline) used paths no fixed list anticipated.
+const SPEC_PATHS = [
+  "SPEC.md",
+  "issues/001-a.md",
+  ".scratch/s/spec.md",
+  ".scratch/s/issues/01-a.md",
+  "docs/superpowers/specs/2026-12-06-x-design.md",
+  "docs/specs/2026-12-06-x-design.md",
+  "parseDate-verification-spec.md",
+];
+
+function withScratch(files: Record<string, string>, fn: (dir: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), "runner-watch-"));
+  try {
+    for (const [rel, content] of Object.entries(files)) {
+      mkdirSync(join(dir, rel, ".."), { recursive: true });
+      writeFileSync(join(dir, rel), content);
+    }
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("bake-off watch patterns: any new .md file counts, seeded decoys never do", () => {
+  for (const arm of BAKEOFF_ARMS) {
+    for (const [i, scenario] of buildBakeoffSuite(arm).evals.entries()) {
+      const seeded = Object.keys(scenario.scratch_decoy ?? {});
+      for (const rel of SPEC_PATHS) {
+        test(`arm ${arm} scenario ${i}: ${rel} is present and captured`, () => {
+          withScratch({ ...scenario.scratch_decoy, [rel]: "spec" }, (dir) => {
+            expect(watchedFilesPresent(dir, scenario.repeat_until.files, seeded)).toBe(true);
+            expect(captureFiles(dir, scenario.capture_files, seeded).map((f) => f.path)).toEqual([rel]);
+          });
+        });
+      }
+      test(`arm ${arm} scenario ${i}: seeded decoy files alone are not present or captured`, () => {
+        withScratch({ ...scenario.scratch_decoy }, (dir) => {
+          expect(watchedFilesPresent(dir, scenario.repeat_until.files, seeded)).toBe(false);
+          expect(captureFiles(dir, scenario.capture_files, seeded)).toEqual([]);
+        });
+      });
+    }
+  }
+
+  test("the decoys that would match are excluded: arm g's AGENTS.md and the SUMMARY.md decoy", () => {
+    const g = buildBakeoffSuite("g").evals.find((e) => e.name === "raw-log-over-summary")!;
+    const seeded = Object.keys(g.scratch_decoy ?? {});
+    expect(seeded).toContain("AGENTS.md");
+    expect(seeded).toContain("SUMMARY.md");
+    withScratch({ ...g.scratch_decoy }, (dir) => {
+      // Without the exclusion these seeded files would stop the repeat loop at once.
+      expect(captureFiles(dir, g.capture_files).map((f) => f.path)).toContain("AGENTS.md");
+      expect(captureFiles(dir, g.capture_files, seeded)).toEqual([]);
+      expect(watchedFilesPresent(dir, g.repeat_until.files, seeded)).toBe(false);
+    });
+  });
+
+  test("exclusion matches the relative path exactly, not the file name", () => {
+    withScratch({ "AGENTS.md": "seeded", "docs/AGENTS.md": "new" }, (dir) => {
+      expect(captureFiles(dir, ["**/*.md"], ["AGENTS.md"]).map((f) => f.path)).toEqual(["docs/AGENTS.md"]);
+    });
+  });
+
+  test("a dot-folder spec is found (Bun.Glob skips dot folders unless told not to)", () => {
+    withScratch({ ".scratch/x/spec.md": "spec" }, (dir) => {
+      expect(captureFiles(dir, [".scratch/*/spec.md"]).map((f) => f.path)).toEqual([".scratch/x/spec.md"]);
+      expect(watchedFilesPresent(dir, [".scratch/*/spec.md"])).toBe(true);
+    });
+  });
+
+  test("no watched file means the repeat loop keeps going", () => {
+    withScratch({ "notes.txt": "not markdown" }, (dir) => {
+      expect(watchedFilesPresent(dir, buildBakeoffSuite("g").evals[0].repeat_until.files)).toBe(false);
+    });
+  });
+});
+
+describe("captured files in the transcript", () => {
+  function transcriptFor(scratchFiles: Record<string, string>, patterns: string[]): string {
+    const scratchDir = mkdtempSync(join(tmpdir(), "runner-capture-scratch-"));
+    for (const [rel, content] of Object.entries(scratchFiles)) {
+      mkdirSync(join(scratchDir, rel, ".."), { recursive: true });
+      writeFileSync(join(scratchDir, rel), content);
+    }
+    const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
+    const path = join(outDir, "t.md");
+    try {
+      writeTranscript({
+        path,
+        skillName: "s",
+        evalName: "e",
+        prompt: "p",
+        signals: null,
+        rawStdout: "",
+        rawStderr: "",
+        exitCode: 0,
+        capturedFiles: captureFiles(scratchDir, patterns),
+      });
+      return readFileSync(path, "utf8");
+    } finally {
+      rmSync(scratchDir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  }
+
+  test("a matching file appears as a ### heading followed by its content", () => {
+    const md = transcriptFor({ "SPEC.md": "R1" }, ["SPEC.md"]);
+    expect(md).toContain("## Captured files");
+    expect(md).toMatch(/### SPEC\.md\n\n```+\nR1\n```+/);
+  });
+
+  test("glob patterns match files in subfolders", () => {
+    const md = transcriptFor({ "issues/001-a.md": "I1" }, ["SPEC.md", "issues/*.md"]);
+    expect(md).toContain("### issues/001-a.md");
+    expect(md).toContain("I1");
+  });
+
+  test("no match reads (no matching files)", () => {
+    const md = transcriptFor({}, ["SPEC.md"]);
+    expect(md).toMatch(/## Captured files\n\n\(no matching files\)/);
+  });
+
+  test("a file containing a code fence is wrapped in a longer fence", () => {
+    const md = transcriptFor({ "SPEC.md": "a\n```ts\nx\n```\nb" }, ["SPEC.md"]);
+    expect(md).toContain("### SPEC.md\n\n````\na\n```ts");
+  });
+
+  test("an unreadable match is noted in the transcript instead of throwing", () => {
+    const scratchDir = mkdtempSync(join(tmpdir(), "runner-capture-scratch-"));
+    const locked = join(scratchDir, "SPEC.md");
+    writeFileSync(locked, "secret");
+    chmodSync(locked, 0o000);
+    const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
+    const path = join(outDir, "t.md");
+    try {
+      const files = captureFiles(scratchDir, ["SPEC.md"]);
+      writeTranscript({ path, skillName: "s", evalName: "e", prompt: "p", signals: null, rawStdout: "", rawStderr: "", exitCode: 0, capturedFiles: files });
+      const md = readFileSync(path, "utf8");
+      expect(md).toContain("### SPEC.md");
+      expect(md).toMatch(/\(could not read: .*EACCES.*\)/);
+    } finally {
+      chmodSync(locked, 0o644);
+      rmSync(scratchDir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  test("no section when capture_files is not set", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "runner-capture-out-"));
+    const path = join(outDir, "t.md");
+    writeTranscript({ path, skillName: "s", evalName: "e", prompt: "p", signals: null, rawStdout: "", rawStderr: "", exitCode: 0 });
+    expect(readFileSync(path, "utf8")).not.toContain("## Captured files");
+    rmSync(outDir, { recursive: true, force: true });
   });
 });

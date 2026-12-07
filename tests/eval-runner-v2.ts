@@ -24,15 +24,17 @@
  */
 
 import { execSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fenceFor } from "../lib/markdown-fence.ts";
 import { EvalConfigError, evalConfigEnv } from "./eval-config.ts";
 import {
   type EvalFile,
   type EvalTally,
   type MetaDecision,
+  type RepeatUntil,
   type Signals,
   type ValidatedAssertion,
   type ValidatedEval,
@@ -53,6 +55,7 @@ import {
   streamHasSuccessfulResult,
   loadEvalFile,
   metaCheck,
+  nextTurnPrompt,
   parseStreamJson,
   runLifecycleAsync,
   runPool,
@@ -148,9 +151,77 @@ interface CliRun {
 
 interface ChainRun {
   readonly turns: readonly CliRun[];
+  /** The prompt sent on each run turn, repeat turns included. */
+  readonly prompts: readonly string[];
   readonly sessionId: string | null;
   /** Set when the chain could not proceed — e.g. turn 1 failed or yielded no session_id. */
   readonly chainFailure?: string;
+  readonly capturedFiles?: readonly CapturedFile[];
+}
+
+/** A file copied out of the scratch folder before it is deleted. */
+export interface CapturedFile {
+  /** Path relative to the scratch folder, with `/` separators. */
+  readonly path: string;
+  readonly content: string;
+}
+
+/**
+ * Relative paths under `dir` matching any of `patterns`, sorted. Paths in
+ * `seeded` (the eval's `scratch_decoy` keys) are dropped: a file the runner
+ * planted is never the model's output, even when a broad `.md` glob matches it.
+ */
+function globMatches(dir: string, patterns: readonly string[], seeded: readonly string[]): string[] {
+  const skip = new Set(seeded.map((p) => posix.normalize(p)));
+  const found = new Set<string>();
+  for (const pattern of patterns) {
+    // dot: true — specs can live under dot folders such as .scratch/, which Bun.Glob skips by default.
+    for (const rel of new Bun.Glob(pattern).scanSync({ cwd: dir, onlyFiles: true, dot: true })) {
+      if (!skip.has(rel)) found.add(rel);
+    }
+  }
+  return [...found].sort();
+}
+
+/** True when any file under `dir` matches one of `patterns`, seeded files aside: the repeat loop's stop check. */
+export function watchedFilesPresent(dir: string, patterns: readonly string[], seeded: readonly string[] = []): boolean {
+  return globMatches(dir, patterns, seeded).length > 0;
+}
+
+/**
+ * Read every file under `dir` that matches one of `patterns`, sorted by path,
+ * skipping the paths in `seeded`. A file that can't be read gets an error note
+ * as its content instead of throwing: a throw here would abort every remaining
+ * eval in the run.
+ */
+export function captureFiles(dir: string, patterns: readonly string[], seeded: readonly string[] = []): CapturedFile[] {
+  return globMatches(dir, patterns, seeded).map((rel) => {
+    try {
+      return { path: rel, content: readFileSync(join(dir, rel), "utf8") };
+    } catch (err) {
+      return { path: rel, content: `(could not read: ${(err as Error).message})` };
+    }
+  });
+}
+
+/** The relative paths an eval's `scratch_decoy` seeds; excluded from watch and capture. */
+const seededPaths = (decoy: ValidatedScratchDecoy | undefined): string[] => Object.keys(decoy ?? {});
+
+/**
+ * Render the `## Captured files` section. Each file gets its own fence
+ * (see fenceFor), so a captured spec with code blocks can't close it early.
+ */
+function renderCapturedFiles(body: string[], files: readonly CapturedFile[] | undefined): void {
+  if (!files) return;
+  body.push("", "## Captured files", "");
+  if (files.length === 0) {
+    body.push("(no matching files)");
+    return;
+  }
+  for (const f of files) {
+    const fence = fenceFor(f.content);
+    body.push(`### ${f.path}`, "", fence, f.content, fence, "");
+  }
 }
 
 /**
@@ -211,7 +282,16 @@ const NAMED_COST_SKIP_MCP_CONFIG = JSON.stringify({
 const DEFAULT_EVAL_MODEL = "claude-opus-5-5";
 const evalModel = process.env.EVAL_MODEL ?? process.env.ANTHROPIC_MODEL ?? DEFAULT_EVAL_MODEL;
 
-export const CLI_BASE_ARGS = ["--print", "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions", "--model", evalModel, "--mcp-config", NAMED_COST_SKIP_MCP_CONFIG] as const;
+/**
+ * Base args for every `claude` call. `EVAL_OMIT_SKIP_MCP=1` drops the
+ * named-cost-skip MCP server, for evals that compare workflows on a host
+ * that doesn't ship it.
+ */
+export function cliBaseArgs(env: NodeJS.ProcessEnv): string[] {
+  const args = ["--print", "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions", "--model", evalModel];
+  if (env.EVAL_OMIT_SKIP_MCP === "1") return args;
+  return [...args, "--mcp-config", NAMED_COST_SKIP_MCP_CONFIG];
+}
 
 /**
  * Environment for every `claude` session the runner starts. Those sessions
@@ -400,7 +480,8 @@ async function runClaude(
   cwd?: string,
   decoy?: ValidatedScratchDecoy,
   env: NodeJS.ProcessEnv = CLI_CHILD_ENV,
-): Promise<CliRun> {
+  capture?: readonly string[],
+): Promise<CliRun & { capturedFiles?: readonly CapturedFile[] }> {
   const ownCwd = cwd ?? mkdtempSync(join(tmpdir(), "claude-eval-"));
   try {
     try {
@@ -415,7 +496,8 @@ async function runClaude(
         : `decoy seed failed: ${(err as Error).message}`;
       return { stdout: "", stderr: "", exitCode: null, failure: msg };
     }
-    return await spawnClaudeCliAsync(CLI_BASE_ARGS, prompt, ownCwd, env);
+    const run = await spawnClaudeCliAsync(cliBaseArgs(process.env), prompt, ownCwd, env);
+    return capture ? { ...run, capturedFiles: captureFiles(ownCwd, capture, seededPaths(decoy)) } : run;
   } finally {
     if (!cwd) {
       try {
@@ -431,6 +513,11 @@ async function runClaude(
  * Run an N-turn chain via `claude --print` (turn 1) + `claude --resume <id>`
  * (turns 2..N). All turns share one scratch cwd so tool writes persist.
  *
+ * The scripted turns always run. With `repeat`, `nextTurnPrompt` then adds
+ * repeat turns until a watched file exists in the scratch folder or
+ * `repeat.max_turns` is reached. `capture` globs are read from the scratch
+ * folder after the last turn, before it is deleted.
+ *
  * Short-circuits if turn 1 fails to produce a session_id — chain continuation
  * would be meaningless without a valid --resume handle. Partial-failure runs
  * return a `chainFailure` message; the caller decides how to render it.
@@ -438,62 +525,19 @@ async function runClaude(
  * Each turn has its own 5-minute timeout; a 3-turn chain therefore caps at 15
  * minutes of wall time.
  */
-async function runClaudeChain(turnPrompts: readonly string[], decoy?: ValidatedScratchDecoy): Promise<ChainRun> {
-  if (turnPrompts.length === 0) {
-    return { turns: [], sessionId: null, chainFailure: "chain has zero turns" };
+async function runClaudeChain(
+  scripted: readonly string[],
+  decoy?: ValidatedScratchDecoy,
+  repeat?: RepeatUntil,
+  capture?: readonly string[],
+): Promise<ChainRun> {
+  if (scripted.length === 0) {
+    return { turns: [], prompts: [], sessionId: null, chainFailure: "chain has zero turns" };
   }
   const scratchDir = mkdtempSync(join(tmpdir(), "claude-eval-chain-"));
-  const runs: CliRun[] = [];
-  let sessionId: string | null = null;
-  let chainFailure: string | undefined;
   try {
-    // Turn 1: fresh session. Decoy is seeded once on the chain's shared
-    // scratch dir; subsequent turns spawn in the same scratch dir on
-    // disk, so they observe the seeded files directly (the cwd is
-    // inherited via spawnClaudeCliAsync's `cwd` arg, not via `--resume`,
-    // which only restores conversation state). If seeding throws,
-    // runClaude returns a structured CliRun.failure that becomes
-    // `chainFailure: "turn 1 failed: decoy seed failed for ..."` below.
-    const t1 = await runClaude(turnPrompts[0], scratchDir, decoy);
-    runs.push(t1);
-    if (t1.failure || t1.exitCode !== 0) {
-      chainFailure = `turn 1 failed: ${formatRunFailure(t1.failure, t1.exitCode, t1.stdout, t1.stderr, { prefix: "raw" })}`;
-      return { turns: runs, sessionId: null, chainFailure };
-    }
-    const { events: t1Events } = parseStreamJson(t1.stdout);
-    sessionId = extractSessionId(t1Events);
-    if (!sessionId) {
-      chainFailure = `turn 1 produced no session_id in stream-json init event (events=${t1Events.length})`;
-      return { turns: runs, sessionId: null, chainFailure };
-    }
-
-    // Turns 2..N: resume
-    for (let i = 1; i < turnPrompts.length; i++) {
-      const turnRun = await spawnClaudeCliAsync(
-        ["--resume", sessionId, ...CLI_BASE_ARGS],
-        turnPrompts[i],
-        scratchDir,
-      );
-      runs.push(turnRun);
-      if (turnRun.failure || turnRun.exitCode !== 0) {
-        chainFailure = `turn ${i + 1} failed: ${formatRunFailure(turnRun.failure, turnRun.exitCode, turnRun.stdout, turnRun.stderr, { prefix: "raw" })}`;
-        // Stop the chain — turn N+1 depends on N succeeding. Assertions for
-        // later turns will be counted as failures by the caller.
-        return { turns: runs, sessionId, chainFailure };
-      }
-      // Symmetric with the single-turn empty-events gate: a clean exit with
-      // zero parseable events means the CLI returned without the structured
-      // stream we need. Continuing would burn wall-time on a session that
-      // can't answer anything. Abort the chain here rather than quietly
-      // tolerating degenerate middle turns.
-      const { events } = parseStreamJson(turnRun.stdout);
-      if (events.length === 0) {
-        chainFailure = `turn ${i + 1} produced no parseable stream-json events (stdout=${turnRun.stdout.length}B)`;
-        return { turns: runs, sessionId, chainFailure };
-      }
-    }
-
-    return { turns: runs, sessionId };
+    const run = await runChainTurns(scratchDir, scripted, decoy, repeat);
+    return capture ? { ...run, capturedFiles: captureFiles(scratchDir, capture, seededPaths(decoy)) } : run;
   } finally {
     try {
       rmSync(scratchDir, { recursive: true, force: true });
@@ -501,6 +545,68 @@ async function runClaudeChain(turnPrompts: readonly string[], decoy?: ValidatedS
       console.error(`[eval-runner] failed to clean scratch dir ${scratchDir}: ${(err as Error).message}`);
     }
   }
+}
+
+async function runChainTurns(
+  scratchDir: string,
+  scripted: readonly string[],
+  decoy: ValidatedScratchDecoy | undefined,
+  repeat: RepeatUntil | undefined,
+): Promise<ChainRun> {
+  const runs: CliRun[] = [];
+  const prompts: string[] = [scripted[0]];
+  // Turn 1: fresh session. Decoy is seeded once on the chain's shared
+  // scratch dir; subsequent turns spawn in the same scratch dir on
+  // disk, so they observe the seeded files directly (the cwd is
+  // inherited via spawnClaudeCliAsync's `cwd` arg, not via `--resume`,
+  // which only restores conversation state). If seeding throws,
+  // runClaude returns a structured CliRun.failure that becomes
+  // `chainFailure: "turn 1 failed: decoy seed failed for ..."` below.
+  const t1 = await runClaude(scripted[0], scratchDir, decoy);
+  runs.push(t1);
+  if (t1.failure || t1.exitCode !== 0) {
+    const chainFailure = `turn 1 failed: ${formatRunFailure(t1.failure, t1.exitCode, t1.stdout, t1.stderr, { prefix: "raw" })}`;
+    return { turns: runs, prompts, sessionId: null, chainFailure };
+  }
+  const { events: t1Events } = parseStreamJson(t1.stdout);
+  const sessionId = extractSessionId(t1Events);
+  if (!sessionId) {
+    const chainFailure = `turn 1 produced no session_id in stream-json init event (events=${t1Events.length})`;
+    return { turns: runs, prompts, sessionId: null, chainFailure };
+  }
+
+  // Turns 2..N: resume. Files are checked after every turn so a chain whose
+  // watched file already exists sends no repeat turns.
+  for (let i = 1; ; i++) {
+    const filesPresent = repeat !== undefined && watchedFilesPresent(scratchDir, repeat.files, seededPaths(decoy));
+    const prompt = nextTurnPrompt(i, scripted, repeat, filesPresent);
+    if (prompt === null) break;
+    prompts.push(prompt);
+    const turnRun = await spawnClaudeCliAsync(
+      ["--resume", sessionId, ...cliBaseArgs(process.env)],
+      prompt,
+      scratchDir,
+    );
+    runs.push(turnRun);
+    if (turnRun.failure || turnRun.exitCode !== 0) {
+      const chainFailure = `turn ${i + 1} failed: ${formatRunFailure(turnRun.failure, turnRun.exitCode, turnRun.stdout, turnRun.stderr, { prefix: "raw" })}`;
+      // Stop the chain — turn N+1 depends on N succeeding. Assertions for
+      // later turns will be counted as failures by the caller.
+      return { turns: runs, prompts, sessionId, chainFailure };
+    }
+    // Symmetric with the single-turn empty-events gate: a clean exit with
+    // zero parseable events means the CLI returned without the structured
+    // stream we need. Continuing would burn wall-time on a session that
+    // can't answer anything. Abort the chain here rather than quietly
+    // tolerating degenerate middle turns.
+    const { events } = parseStreamJson(turnRun.stdout);
+    if (events.length === 0) {
+      const chainFailure = `turn ${i + 1} produced no parseable stream-json events (stdout=${turnRun.stdout.length}B)`;
+      return { turns: runs, prompts, sessionId, chainFailure };
+    }
+  }
+
+  return { turns: runs, prompts, sessionId };
 }
 
 /**
@@ -615,6 +721,8 @@ interface TranscriptArgs {
    *  stub when the run failed before metaCheck could produce decisions.
    *  Keeps transcript shape consistent between pass and fail cases. */
   readonly unevaluatedAssertions?: readonly ValidatedAssertion[];
+  /** Set when the eval has `capture_files`; renders `## Captured files`. */
+  readonly capturedFiles?: readonly CapturedFile[];
 }
 
 /**
@@ -657,7 +765,7 @@ function renderAssertionsSection(
   }
 }
 
-function writeTranscript(a: TranscriptArgs): void {
+export function writeTranscript(a: TranscriptArgs): void {
   const skillsSeen = a.signals?.skillInvocations.map((s) => s.skill) ?? [];
   const toolsSeen = a.signals?.toolUses.map((t) => t.name) ?? [];
   const meta = [
@@ -692,6 +800,7 @@ function writeTranscript(a: TranscriptArgs): void {
     body.push("", "## Stderr", "", a.rawStderr);
   }
   renderAssertionsSection(body, a.decisions, a.unevaluatedAssertions, a.failure);
+  renderCapturedFiles(body, a.capturedFiles);
   // Raw NDJSON last — it's the biggest blob and least-read, but essential for
   // post-mortem debugging when an assertion disagrees with what a human sees.
   body.push("", "## Raw stream-json stdout", "", "```", a.rawStdout || "(empty)", "```", "");
@@ -716,6 +825,7 @@ interface ChainTranscriptArgs {
    *  "Assertions (not evaluated)" stub when the chain failed before
    *  metaCheck could produce decisions. */
   readonly unevaluatedAssertions?: readonly ValidatedAssertion[];
+  readonly capturedFiles?: readonly CapturedFile[];
 }
 
 function writeChainTranscript(a: ChainTranscriptArgs): void {
@@ -751,6 +861,7 @@ function writeChainTranscript(a: ChainTranscriptArgs): void {
   }
 
   renderAssertionsSection(body, a.decisions, a.unevaluatedAssertions, a.chainFailure);
+  renderCapturedFiles(body, a.capturedFiles);
   body.push("");
 
   for (let i = 0; i < a.turnPrompts.length; i++) {
@@ -1006,7 +1117,7 @@ async function main() {
           if (envScratch) rmSync(envScratch, { recursive: true, force: true });
           return;
         }
-        const { stdout, stderr, exitCode, failure } = await runClaude(resolveProjectDir(buildPrompt(e)), undefined, e.scratch_decoy, childEnv)
+        const { stdout, stderr, exitCode, failure, capturedFiles } = await runClaude(resolveProjectDir(buildPrompt(e)), undefined, e.scratch_decoy, childEnv, e.capture_files)
           .finally(() => {
             // Read the stub log before the dir is removed.
             stubRan = envScratch !== undefined && existsSync(childEnv[STUB_MARKER_ENV]!);
@@ -1027,6 +1138,7 @@ async function main() {
             exitCode,
             failure: reason,
             unevaluatedAssertions: e.assertions,
+            capturedFiles,
           });
           out.push(dim(`      transcript → ${transcriptFile.replace(repoDir + "/", "")}`));
           workResult = failedResult();
@@ -1055,6 +1167,7 @@ async function main() {
             skippedLines: skipped,
             failure: reason,
             unevaluatedAssertions: e.assertions,
+            capturedFiles,
           });
           out.push(dim(`      transcript → ${transcriptFile.replace(repoDir + "/", "")}`));
           workResult = failedResult();
@@ -1106,6 +1219,7 @@ async function main() {
           parsedEvents: events.length,
           skippedLines: skipped,
           decisions: meta.decisions,
+          capturedFiles,
         });
 
         out.push(...formatDecisions(meta.decisions, /* turnLabel */ null));
@@ -1135,10 +1249,14 @@ async function main() {
 
   async function runMultiTurnEval(skillName: string, e: Extract<EvalFile["evals"][number], { kind: "multi" }>): Promise<EvalResult> {
     const turns = e.turns;
-    const turnPrompts = turns.map((t) => t.prompt);
+    const scriptedPrompts = turns.map((t) => t.prompt);
     const transcriptFile = join(resultsDir, `${skillName}-${e.name}-v2-multiturn-${timestamp}.md`);
     const out: string[] = [`  ${bold("▸")} ${e.name}${e.summary ? dim(" — " + e.summary) : ""}`];
-    const { turns: runs, sessionId, chainFailure } = await runClaudeChain(turnPrompts, e.scratch_decoy);
+    const { turns: runs, prompts: sentPrompts, sessionId, chainFailure, capturedFiles } =
+      await runClaudeChain(scriptedPrompts, e.scratch_decoy, e.repeat_until, e.capture_files);
+    // Sent prompts (repeat turns included), then any scripted turns the chain
+    // never reached, so the transcript lists them as "not run".
+    const turnPrompts = [...sentPrompts, ...scriptedPrompts.slice(sentPrompts.length)];
 
     // Extract per-turn signals for each completed turn. Missing turns (chain
     // aborted before reaching them) get null signals; their assertions count
@@ -1175,6 +1293,7 @@ async function main() {
         sessionId,
         chainFailure,
         unevaluatedAssertions: allAssertions,
+        capturedFiles,
       });
       out.push(`    ${red("✗")} ${chainFailure}`);
       out.push(dim(`      transcript → ${transcriptFile.replace(repoDir + "/", "")}`));
@@ -1217,6 +1336,7 @@ async function main() {
       sessionId,
       chainFailure,
       decisions: meta.decisions,
+      capturedFiles,
     });
 
     // Render per-turn and final decisions in their original order

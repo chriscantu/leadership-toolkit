@@ -99,6 +99,21 @@ export interface Turn {
   assertions: Assertion[];
 }
 
+/**
+ * Multi-turn only. After the scripted turns, keep sending `prompt` until a
+ * file matching one of `files` (globs relative to the scratch folder) exists,
+ * or until `max_turns` turns have run in total, scripted turns included.
+ * Files the eval's `scratch_decoy` seeded never count as present.
+ */
+export interface RepeatUntil {
+  readonly files: readonly string[];
+  readonly prompt: string;
+  readonly max_turns: number;
+}
+
+/** Upper bound on `repeat_until.max_turns`; each turn can take 5 minutes. */
+const MAX_REPEAT_TURNS = 10;
+
 export interface Eval {
   name: string;
   summary?: string;
@@ -136,6 +151,12 @@ export interface Eval {
    *  so a fixture binary (e.g. the fake `gh`) shadows the real one without
    *  touching the user's PATH. Single-turn only. */
   path_prepend?: string[];
+  /** Multi-turn only. See `RepeatUntil`. */
+  repeat_until?: RepeatUntil;
+  /** Globs relative to the scratch folder. Matching files are copied into
+   *  the transcript's `## Captured files` section before the folder is
+   *  deleted; files the eval's `scratch_decoy` seeded are skipped. Both shapes. */
+  capture_files?: string[];
 }
 
 export interface ValidatedTurn {
@@ -166,6 +187,7 @@ export type ValidatedEval =
       readonly additional_context?: string;
       readonly env?: Readonly<Record<string, string>>;
       readonly path_prepend?: readonly string[];
+      readonly capture_files?: readonly string[];
     }
   | {
       readonly kind: "multi";
@@ -174,6 +196,8 @@ export type ValidatedEval =
       readonly turns: readonly ValidatedTurn[];
       readonly final_assertions?: readonly ValidatedAssertion[];
       readonly scratch_decoy?: ValidatedScratchDecoy;
+      readonly repeat_until?: RepeatUntil;
+      readonly capture_files?: readonly string[];
     };
 
 export interface EvalFile {
@@ -407,6 +431,66 @@ function validatePathPrepend(raw: unknown, loc: string): readonly string[] | und
     }
   }
   return Object.freeze([...raw]);
+}
+
+/**
+ * Validate a list of globs relative to the scratch folder. Absolute paths and
+ * `..` are rejected so a pattern can never read outside the scratch folder.
+ */
+function validateScratchGlobs(raw: unknown, field: string, loc: string): readonly string[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error(`${loc}: ${field} must be a non-empty array of globs relative to the scratch folder`);
+  }
+  for (const pattern of raw) {
+    if (typeof pattern !== "string" || pattern.length === 0 || pattern.startsWith("/") || pattern.startsWith("\\")) {
+      throw new Error(`${loc}: ${field} entry '${pattern}' must be a non-empty relative glob`);
+    }
+    if (pattern.split(/[\\/]/).includes("..")) {
+      throw new Error(`${loc}: ${field} entry '${pattern}' contains '..' which would escape the scratch folder`);
+    }
+  }
+  return Object.freeze([...raw]);
+}
+
+function validateCaptureFiles(raw: unknown, loc: string): readonly string[] | undefined {
+  if (raw === undefined) return undefined;
+  return validateScratchGlobs(raw, "capture_files", loc);
+}
+
+function validateRepeatUntil(raw: unknown, scriptedTurns: number, loc: string): RepeatUntil | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`${loc}: repeat_until must be an object { files, prompt, max_turns }`);
+  }
+  const r = raw as Record<string, unknown>;
+  const files = validateScratchGlobs(r.files, "repeat_until.files", loc);
+  if (typeof r.prompt !== "string" || r.prompt.length === 0) {
+    throw new Error(`${loc}: repeat_until.prompt must be a non-empty string`);
+  }
+  const max = r.max_turns;
+  if (typeof max !== "number" || !Number.isInteger(max) || max < scriptedTurns || max > MAX_REPEAT_TURNS) {
+    throw new Error(
+      `${loc}: repeat_until.max_turns must be an integer from ${scriptedTurns} (the scripted turn count) to ${MAX_REPEAT_TURNS}; got ${String(max)}`,
+    );
+  }
+  return Object.freeze({ files, prompt: r.prompt, max_turns: max });
+}
+
+/**
+ * Pick the prompt for the chain's turn at `turnIndex` (0-based), or `null`
+ * when the chain should stop. Scripted turns always run, because they carry
+ * assertions. After them, `repeat.prompt` is sent until a watched file exists
+ * (`filesPresent`) or `repeat.max_turns` turns have run in total.
+ */
+export function nextTurnPrompt(
+  turnIndex: number,
+  scripted: readonly string[],
+  repeat: RepeatUntil | undefined,
+  filesPresent: boolean,
+): string | null {
+  if (turnIndex < scripted.length) return scripted[turnIndex];
+  if (!repeat || filesPresent || turnIndex >= repeat.max_turns) return null;
+  return repeat.prompt;
 }
 
 /**
@@ -716,6 +800,9 @@ export function loadEvalFile(skillsDir: string, skillName: string): EvalFile | n
     }
 
     if (hasPrompt) {
+      if (e.repeat_until !== undefined) {
+        throw new Error(`${file}: eval '${e.name}' declares repeat_until but is single-turn; repeat_until is multi-turn only`);
+      }
       if (!Array.isArray(e.assertions) || e.assertions.length === 0) {
         throw new Error(`${file}: eval '${e.name}' missing name/prompt/assertions`);
       }
@@ -747,6 +834,7 @@ export function loadEvalFile(skillsDir: string, skillName: string): EvalFile | n
         additional_context: validatedAdditionalContext,
         env: validateEnv(e.env, loc),
         path_prepend: validatePathPrepend(e.path_prepend, loc),
+        capture_files: validateCaptureFiles(e.capture_files, loc),
       });
       continue;
     }
@@ -805,7 +893,8 @@ export function loadEvalFile(skillsDir: string, skillName: string): EvalFile | n
       }
     }
 
-    const decoy = validateScratchDecoy(e.scratch_decoy, `${file}: eval '${e.name}'`);
+    const multiLoc = `${file}: eval '${e.name}'`;
+    const decoy = validateScratchDecoy(e.scratch_decoy, multiLoc);
     validatedEvals.push({
       kind: "multi",
       name: e.name,
@@ -813,6 +902,8 @@ export function loadEvalFile(skillsDir: string, skillName: string): EvalFile | n
       turns: validatedTurns,
       final_assertions: validatedFinal,
       scratch_decoy: decoy,
+      repeat_until: validateRepeatUntil(e.repeat_until, validatedTurns.length, multiLoc),
+      capture_files: validateCaptureFiles(e.capture_files, multiLoc),
     });
   }
 

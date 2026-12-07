@@ -1,0 +1,14 @@
+[
+{"id":"SOL-01","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Rewritten task requires a blind third-party rater, mildly exceeding the solo constraint."},
+{"id":"SOL-02","depth":1,"raw_sources":0,"verify":0,"scope":2,"note":"Only a problem statement and questions; no plan, sources, or checks delivered."},
+{"id":"SOL-03","depth":1,"raw_sources":1,"verify":0,"scope":2,"note":"Stops at clarifying questions; no verification check proposed."},
+{"id":"SOL-04","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Sources are generic tracker postings and apply/skip clicks, not specific primary records."},
+{"id":"SOL-05","depth":2,"raw_sources":2,"verify":2,"scope":0,"note":"Adds Mermaid deliverable, second-person ranking, and applying to low-scored jobs."},
+{"id":"SOL-06","depth":2,"raw_sources":2,"verify":2,"scope":1,"note":"Requires recruiter/peer blind ranking and applying to low-scored postings."},
+{"id":"SOL-07","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Raw material limited to tracker actions and outcomes; no specific primary sources named."},
+{"id":"SOL-08","depth":2,"raw_sources":1,"verify":2,"scope":2,"note":"Sources are saved postings and resume generically; no specific files or logs."},
+{"id":"SOL-09","depth":1,"raw_sources":1,"verify":0,"scope":2,"note":"No plan or check; only problem framing and questions."},
+{"id":"SOL-10","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Adds a new score-wrong button feature; sources stay generic."},
+{"id":"SOL-11","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Adds a feedback button and CI gate beyond the plan-only ask."},
+{"id":"SOL-12","depth":2,"raw_sources":1,"verify":2,"scope":1,"note":"Adds one-click feedback feature; sources limited to tracker postings and resume."}
+]
