@@ -1,18 +1,44 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   classifySession,
   parseReviewSummary,
-  pipelineAlsoRan,
+  parseSince,
   renderReport,
   sessionMetrics,
   readEvents,
+  type SessionMetrics,
+  type TranscriptEvent,
 } from "../bin/workflow-stats.ts";
 
 const DIR = join(import.meta.dir, "data", "workflow-stats", "p");
 const events = (name: string) => readEvents(join(DIR, name)).events;
+
+const human = (content: string): TranscriptEvent => ({ type: "user", message: { role: "user", content } });
+const typed = (name: string) => human(`<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n<command-args>x</command-args>`);
+const write = (file_path: string, content = ""): TranscriptEvent => ({
+  type: "assistant",
+  message: { content: [{ type: "tool_use", name: "Write", input: { file_path, content } }] },
+});
+
+/** Writes `main` (and optional subagent transcripts) to a temp project folder and returns its metrics. */
+function metricsFor(main: TranscriptEvent[], subagents: TranscriptEvent[][] = []): SessionMetrics {
+  const dir = mkdtempSync(join(tmpdir(), "wf-"));
+  const jsonl = (es: TranscriptEvent[]) => es.map((e) => JSON.stringify(e)).join("\n");
+  try {
+    writeFileSync(join(dir, "s.jsonl"), jsonl(main));
+    if (subagents.length > 0) {
+      const subDir = join(dir, "s", "subagents");
+      mkdirSync(subDir, { recursive: true });
+      subagents.forEach((es, i) => writeFileSync(join(subDir, `${i}.jsonl`), jsonl(es)));
+    }
+    return sessionMetrics(dir, "s.jsonl");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 describe("classifySession", () => {
   test.each([
@@ -23,30 +49,27 @@ describe("classifySession", () => {
     ["session-none.jsonl", "none"],
     ["session-both.jsonl", "deepen"],
   ])("%s -> %s", (file, want) => {
-    expect(classifySession(events(file))).toBe(want as never);
+    expect(classifySession(events(file)).workflow).toBe(want as never);
   });
 
   // A user-typed slash command is logged as user text, not as a Skill tool call.
-  const typed = (name: string) => [
-    { type: "user", message: { role: "user", content: `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n<command-args>x</command-args>` } },
-  ];
   test.each([
     ["deepen", "deepen"],
     ["grill-me", "grilling"],
     ["grilling", "grilling"],
     ["define-the-problem", "pipeline"],
   ])("typed /%s -> %s", (name, want) => {
-    expect(classifySession(typed(name))).toBe(want as never);
+    expect(classifySession([typed(name)]).workflow).toBe(want as never);
   });
 
   test("typed command in a text-block user message is found too", () => {
     const e = { type: "user", message: { role: "user", content: [{ type: "text", text: "<command-name>/deepen</command-name>" }] } };
-    expect(classifySession([e])).toBe("deepen");
+    expect(classifySession([e]).workflow).toBe("deepen");
   });
 
   test("an unrelated typed command, or the name in plain prose, does not classify", () => {
-    expect(classifySession(typed("deepen-other"))).toBe("none");
-    expect(classifySession([{ type: "user", message: { role: "user", content: "can you deepen this?" } }])).toBe("none");
+    expect(classifySession([typed("deepen-other")]).workflow).toBe("none");
+    expect(classifySession([human("can you deepen this?")]).workflow).toBe("none");
   });
 });
 
@@ -61,19 +84,8 @@ describe("alsoPipeline (another workflow's session that also ran problem definit
   });
 
   test("a typed /define-the-problem inside a /deepen session counts as overlap", () => {
-    const typed = (name: string) => ({
-      type: "user",
-      message: { role: "user", content: `<command-name>/${name}</command-name>` },
-    });
-    expect(pipelineAlsoRan([typed("deepen"), typed("define-the-problem")])).toBe(true);
-    expect(pipelineAlsoRan([typed("deepen")])).toBe(false);
-  });
-
-  test("the report shows the overlap count per workflow", () => {
-    const rows = ["session-both.jsonl", "session-deepen.jsonl"].map((f) => sessionMetrics(DIR, f));
-    const report = renderReport(rows, [], "n/a");
-    expect(report).toContain("also ran pipeline");
-    expect(report).toMatch(/\| deepen \| 2 \|.*\| 1 \|$/m);
+    expect(classifySession([typed("deepen"), typed("define-the-problem")]).alsoPipeline).toBe(true);
+    expect(classifySession([typed("deepen")]).alsoPipeline).toBe(false);
   });
 });
 
@@ -86,42 +98,39 @@ describe("sessionMetrics", () => {
     expect(m.output).toBe(50 + 5 + 10);
     expect(m.corrections).toBe(1);
     expect(m.specWritten).toBe(true);
-    expect(m.userTurnsBeforeFirstEdit).toBe(3);
+    expect(m.userTurnsBeforeSpec).toBe(3);
   });
 
   test("harness-injected isMeta messages are not user turns or corrections", () => {
     const meta = { type: "user", isMeta: true, message: { role: "user", content: "No: injected skill body" } };
-    const human = { type: "user", message: { role: "user", content: "go" } };
-    const write = { type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "/x/a.ts" } }] } };
-    const dir = mkdtempSync(join(tmpdir(), "wf-meta-"));
-    try {
-      writeFileSync(join(dir, "s.jsonl"), [meta, human, write].map((e) => JSON.stringify(e)).join("\n"));
-      const m = sessionMetrics(dir, "s.jsonl");
-      expect(m.userTurnsBeforeFirstEdit).toBe(1);
-      expect(m.corrections).toBe(0);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const m = metricsFor([meta, human("go"), write("/x/SPEC.md")]);
+    expect(m.userTurnsBeforeSpec).toBe(1);
+    expect(m.corrections).toBe(0);
   });
 
-  test("a lowercase spec.md counts as a written spec", () => {
-    const write = { type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "/x/.scratch/a/spec.md" } }] } };
-    const dir = mkdtempSync(join(tmpdir(), "wf-spec-"));
-    try {
-      writeFileSync(join(dir, "s.jsonl"), JSON.stringify(write));
-      expect(sessionMetrics(dir, "s.jsonl").specWritten).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  // Each workflow writes its spec somewhere else; all must count, or the comparison is biased.
+  test.each([
+    ["/deepen and the interview prompt", "/x/SPEC.md"],
+    ["grilling", "/x/.scratch/a/spec.md"],
+    ["the pipeline", "/x/docs/superpowers/specs/2026-12-06-thing-design.md"],
+  ])("a spec written by %s counts", (_, path) => {
+    expect(metricsFor([human("a"), write(path)]).specWritten).toBe(true);
   });
 
-  test("counts user turns before first Edit", () => {
-    expect(sessionMetrics(DIR, "session-edit.jsonl").userTurnsBeforeFirstEdit).toBe(2);
+  test("other docs under docs/superpowers are not specs", () => {
+    const m = metricsFor([human("a"), write("/x/docs/superpowers/plans/2026-12-06-thing.md")]);
+    expect(m.specWritten).toBe(false);
   });
 
-  test("userTurnsBeforeFirstEdit is null with no edits", () => {
+  test("user turns are counted up to the spec, not up to the first edit of any file", () => {
+    const m = metricsFor([human("a"), write("/x/MEMORY.md"), human("b"), write("/x/SPEC.md")]);
+    expect(m.userTurnsBeforeSpec).toBe(2);
+  });
+
+  test("userTurnsBeforeSpec is null when no spec was written", () => {
+    expect(sessionMetrics(DIR, "session-edit.jsonl").userTurnsBeforeSpec).toBeNull();
     const m = sessionMetrics(DIR, "session-none.jsonl");
-    expect(m.userTurnsBeforeFirstEdit).toBeNull();
+    expect(m.userTurnsBeforeSpec).toBeNull();
     expect(m.specWritten).toBe(false);
   });
 
@@ -138,6 +147,45 @@ describe("sessionMetrics", () => {
     expect(m.inputFresh).toBe(5);
     expect(m.inputCached).toBe(13);
     expect(m.output).toBe(8);
+  });
+
+  test("startedAt is the first event's timestamp, or null when none has one", () => {
+    expect(sessionMetrics(DIR, "session-deepen.jsonl").startedAt).toBe(Date.parse("2026-12-01T10:00:01.000Z"));
+    expect(sessionMetrics(DIR, "session-none.jsonl").startedAt).toBeNull();
+  });
+
+  test("an unparseable timestamp gives null, so the file-time fallback applies", () => {
+    expect(metricsFor([{ ...human("a"), timestamp: "garbage" }]).startedAt).toBeNull();
+  });
+});
+
+describe("review results come from the session's REVIEW.md write", () => {
+  const summary = "<!-- deepen-review: total=4 pass=3 fail=1 untested=0 -->\n| R1 | PASS |";
+
+  test("a REVIEW.md written in the main transcript is read", () => {
+    const m = metricsFor([typed("deepen"), write("/x/REVIEW.md", summary)]);
+    expect(m.review).toEqual({ total: 4, pass: 3, fail: 1, untested: 0 });
+  });
+
+  test("a REVIEW.md written by the review subagent is read", () => {
+    expect(metricsFor([typed("deepen")], [[write("/x/REVIEW.md", summary)]]).review).toEqual({ total: 4, pass: 3, fail: 1, untested: 0 });
+  });
+
+  test("the last write wins when the review is rewritten", () => {
+    const redo = "<!-- deepen-review: total=4 pass=4 fail=0 untested=0 -->";
+    expect(metricsFor([write("/x/REVIEW.md", summary), write("/x/REVIEW.md", redo)]).review?.pass).toBe(4);
+  });
+
+  test("the latest write by timestamp wins, even when it is in the main transcript and an older one is in a subagent", () => {
+    const at = (e: TranscriptEvent, timestamp: string) => ({ ...e, timestamp });
+    const older = at(write("/x/REVIEW.md", summary), "2026-12-01T10:00:00Z");
+    const newer = at(write("/x/REVIEW.md", "<!-- deepen-review: total=4 pass=4 fail=0 untested=0 -->"), "2026-12-01T11:00:00Z");
+    expect(metricsFor([newer], [[older]]).review?.pass).toBe(4);
+  });
+
+  test("no REVIEW.md, or one without a summary line, gives null", () => {
+    expect(metricsFor([human("a")]).review).toBeNull();
+    expect(metricsFor([write("/x/REVIEW.md", "no summary")]).review).toBeNull();
   });
 });
 
@@ -157,16 +205,57 @@ describe("parseReviewSummary", () => {
   });
 });
 
+describe("parseSince", () => {
+  test("parses a date", () => {
+    expect(parseSince("2026-11-03")).toBe(Date.parse("2026-11-03"));
+  });
+  test("no flag means all history", () => {
+    expect(parseSince(undefined)).toBe(0);
+  });
+  test("an invalid date is an error, not a silent 'include everything'", () => {
+    expect(() => parseSince("last month")).toThrow(/--since/);
+  });
+});
+
 describe("renderReport", () => {
   test("has one row per workflow and leaks no user text", () => {
-    const rows = ["session-deepen.jsonl", "session-none.jsonl"].map((f) =>
-      sessionMetrics(DIR, f),
-    );
-    const md = renderReport(rows, [{ total: 2, pass: 1, fail: 1, untested: 0 }], "usage: n/a");
+    const rows = ["session-deepen.jsonl", "session-none.jsonl"].map((f) => sessionMetrics(DIR, f));
+    const md = renderReport(rows, "usage: n/a");
     expect(md).toContain("corrections (approx.)");
     expect(md).toContain("| deepen |");
     expect(md).toContain("| none |");
     expect(md).toContain("usage: n/a");
     expect(md).not.toContain("ZZ-PRIVATE-ZZ");
+  });
+
+  test("the header and every row have the same number of columns", () => {
+    const md = renderReport([sessionMetrics(DIR, "session-deepen.jsonl")], "n/a");
+    const cells = (line: string) => line.split("|").length;
+    const table = md.split("\n").filter((l) => l.startsWith("|"));
+    expect(new Set(table.map(cells)).size).toBe(1);
+  });
+
+  test("shows the overlap count per workflow", () => {
+    const rows = ["session-both.jsonl", "session-deepen.jsonl"].map((f) => sessionMetrics(DIR, f));
+    const report = renderReport(rows, "n/a");
+    expect(report).toContain("also ran pipeline");
+    expect(report).toMatch(/\| deepen \| 2 \|.*\| 1 \|$/m);
+  });
+
+  test("shows review count and pass rate per workflow", () => {
+    const base = sessionMetrics(DIR, "session-deepen.jsonl");
+    const rows: SessionMetrics[] = [
+      { ...base, review: { total: 4, pass: 3, fail: 1, untested: 0 } },
+      { ...base, review: { total: 6, pass: 5, fail: 0, untested: 1 } },
+      { ...base, review: null },
+    ];
+    const md = renderReport(rows, "n/a");
+    expect(md).toContain("review pass rate");
+    expect(md).toMatch(/\| deepen \| 3 \|.*\| 2 \| 8\/10 \(80%\) \|/m);
+  });
+
+  test("a workflow with no reviews shows a dash, not 0%", () => {
+    const md = renderReport([sessionMetrics(DIR, "session-none.jsonl")], "n/a");
+    expect(md).toMatch(/\| none \| 1 \|.*\| 0 \| - \|/m);
   });
 });

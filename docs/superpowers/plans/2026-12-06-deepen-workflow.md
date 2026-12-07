@@ -53,23 +53,23 @@
 **Interfaces:**
 - Produces:
   - `type Workflow = "deepen" | "grilling" | "pipeline" | "anthropic-interview" | "none"`
-  - `classifySession(events: TranscriptEvent[]): Workflow`
+  - `classifySession(events: TranscriptEvent[]): { workflow: Workflow; alsoPipeline: boolean }`
     - `deepen`: a Skill tool use with `skill` equal to `deepen`.
     - `grilling`: skill `grilling`, `grill-me` or `grill-with-docs`.
     - `pipeline`: skill `define-the-problem`.
     - `anthropic-interview`: a user message matching `/interview me until you could write the spec/i`.
     - First match wins, in that order.
-  - `sessionMetrics(dir: string, sessionFile: string): SessionMetrics`, where `SessionMetrics = { workflow: Workflow; inputFresh: number; inputCached: number; output: number; userTurnsBeforeFirstEdit: number | null; corrections: number; specWritten: boolean; skippedLines: number }`
+  - `sessionMetrics(dir: string, sessionFile: string): SessionMetrics`, where `SessionMetrics = { workflow: Workflow; inputFresh: number; inputCached: number; output: number; userTurnsBeforeSpec: number | null; corrections: number; specWritten: boolean; review: ReviewSummary | null; alsoPipeline: boolean; startedAt: number | null; skippedLines: number }`
   - `parseReviewSummary(md: string): { total: number; pass: number; fail: number; untested: number } | null`. It reads `<!-- deepen-review: total=N pass=N fail=N untested=N -->`.
-  - `renderReport(rows: SessionMetrics[], reviews: ReviewSummary[], usageNote: string): string`. Markdown: one table row per workflow, with medians and counts.
-  - CLI: `bun run bin/workflow-stats.ts [--projects ~/.claude/projects] [--since YYYY-MM-DD] [--reviews <dir>...] [--out ~/.claude-workflow-stats]`. It writes `report-YYYY-MM-DD.md`.
+  - `renderReport(rows: SessionMetrics[], usageNote: string): string`. Markdown: one table row per workflow, with medians, counts and the review pass rate.
+  - CLI: `bun run bin/workflow-stats.ts [--projects ~/.claude/projects] [--since YYYY-MM-DD] [--out ~/.claude-workflow-stats]`. Reviews are read from each session's `REVIEW.md` write. It writes `report-YYYY-MM-DD.md`.
 
 - [ ] **Step 1: Write the failing tests** in `tests/workflow-stats.test.ts`:
   - `classifySession` returns `deepen`, `grilling`, `pipeline`, `anthropic-interview` and `none` for the five fixtures.
   - A session with both `define-the-problem` and `deepen` → `deepen`.
   - `sessionMetrics` sums `usage.input_tokens` into `inputFresh`, and `cache_read_input_tokens + cache_creation_input_tokens` into `inputCached`. Use the fixture's exact numbers.
-  - `userTurnsBeforeFirstEdit` counts user messages before the first `Edit`/`Write` tool use. It is `null` when there are none.
-  - `specWritten` is true when a `Write` tool input has `file_path` ending in `SPEC.md`.
+  - `userTurnsBeforeSpec` counts user messages before the first spec `Write`. It is `null` when no spec was written.
+  - `specWritten` is true when a `Write` tool input's `file_path` is a spec: `SPEC.md`, `.scratch/<slug>/spec.md`, or `docs/superpowers/specs/*.md`.
   - **Review Focus 1:** a fixture with one cut-off final line yields `skippedLines === 1` and correct totals.
   - **Review Focus 2:** tokens in `<session>/subagents/a.jsonl` are added to the parent, and the session count stays 1.
   - `parseReviewSummary`:
@@ -261,7 +261,7 @@
 
 **Files:**
 - Modify: `rules-evals/deepen-task/grade.ts`, `rules-evals/deepen-task/summarize.ts`, `rules-evals/deepen-task/unblind.ts`
-- Create: `rules-evals/deepen-task/decide.ts`, `rules-evals/deepen-task/GRADER.md` (the rubric prompt given to each blind grader)
+- Create: `rules-evals/deepen-task/decide.ts`, `rules-evals/deepen-task/summarize-bakeoff.ts`, `rules-evals/deepen-task/unblind-bakeoff.ts`, `rules-evals/deepen-task/GRADER.md` (the rubric prompt given to each blind grader)
 - Test: `tests/deepen-decide.test.ts`
 
 **Interfaces:**
@@ -273,8 +273,8 @@
     1. An arm qualifies when the lower bound of `Δ` vs `p` is > −0.3, no check's mean is worse than `p`'s by more than 0.3, it has 0 `needsOtherPeople`, and its median tokens are ≤ `p`'s.
     2. If none qualifies → `p`.
     3. Otherwise the highest mean wins; if the top two arms' interval includes 0, the lower median tokens wins.
-  - `summarize.ts --bakeoff` builds blind packets from the captured spec plus the final turn text. A chain with no captured file gets the placeholder `(no spec produced)`.
-  - `unblind.ts --bakeoff` joins the grades, fills missing runs, and prints `decide()` output.
+  - `summarize-bakeoff.ts` builds blind packets from the captured spec plus the final turn text. A chain with no captured file gets the placeholder `(no spec produced)`.
+  - `unblind-bakeoff.ts` joins the grades, fills missing runs, and prints `decide()` output.
 
 - [ ] **Step 1: Write the failing tests** in `tests/deepen-decide.test.ts`. Use fixed score fixtures, so the rule is fixed before any data exists:
   - **`d` wins clearly:**
@@ -291,7 +291,7 @@
     - the same inputs and seed give the same interval;
     - for `a = b = [5,5,5,5,5]`, the interval is `[0, 0]`.
 - [ ] **Step 2:** Run `bun test tests/deepen-decide.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** `decide.ts`, the `grade.ts` addition and the `--bakeoff` modes. Write `GRADER.md`:
+- [ ] **Step 3: Implement** `decide.ts`, the `grade.ts` addition and the two bake-off scripts. Write `GRADER.md`:
   - spec §4's five checks, 0–2 each, with the 2026-12-06 anchors;
   - the `needs_other_people` definition;
   - "score substance, not format";
@@ -314,9 +314,9 @@
   - 100 transcripts under `tests/results/deepen-bakeoff/{p,d,g,n}/run-{1..5}/`;
   - eval folder links restored;
   - `readlink ~/.claude-eval/CLAUDE.md` points to `~/repos/claude-config`.
-- [ ] **Step 2:** Run `bun run rules-evals/deepen-task/summarize.ts --bakeoff`, then dispatch one blind grader per scenario with `GRADER.md` and its packet only. Expected: 5 grade files, 20 graded rows each.
-- [ ] **Step 3:** Run `bun run rules-evals/deepen-task/unblind.ts --bakeoff`. Expected: per-arm table, intervals, and the `decide()` winner with reasons.
-- [ ] **Step 4: Write `BAKEOFF-RESULTS.md`** with the winner, the table, the token costs, and the limits. Archive the inputs with a PII scan. Verify that `unblind.ts --bakeoff results/<date>-bakeoff` reproduces the output exactly. Commit.
+- [ ] **Step 2:** Run `bun run rules-evals/deepen-task/summarize-bakeoff.ts`, then dispatch one blind grader per scenario with `GRADER.md` and its packet only. Expected: 5 grade files, 20 graded rows each.
+- [ ] **Step 3:** Run `bun run rules-evals/deepen-task/unblind-bakeoff.ts`. Expected: per-arm table, intervals, and the `decide()` winner with reasons.
+- [ ] **Step 4: Write `BAKEOFF-RESULTS.md`** with the winner, the table, the token costs, and the limits. Archive the inputs with a PII scan. Verify that `unblind-bakeoff.ts results/<date>-bakeoff` reproduces the output exactly. Commit.
 
 ### Task 8: Removal (only if Task 7 picks `d`, `g` or `n`)
 

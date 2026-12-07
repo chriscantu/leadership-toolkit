@@ -117,7 +117,7 @@ Run every step in your own terminal (fish), from this checkout.
 4. **Build the blind packets.**
 
    ```fish
-   bun run rules-evals/deepen-task/summarize.ts --bakeoff
+   bun run rules-evals/deepen-task/summarize-bakeoff.ts
    ```
 
    This prints tokens, turns, and the regex checks. The regex checks are diagnostics only; they don't feed the decision. It writes one packet per scenario to `tests/results/deepen-bakeoff/blind/<scenario>.md`. The key that maps packet ids to arms goes to `blind-key.json`, outside `blind/`.
@@ -127,7 +127,7 @@ Run every step in your own terminal (fish), from this checkout.
 6. **Unblind and decide.**
 
    ```fish
-   bun run rules-evals/deepen-task/unblind.ts --bakeoff
+   bun run rules-evals/deepen-task/unblind-bakeoff.ts
    ```
 
    This maps grades back to arms, prints each arm's scores, and prints the winner with the reasons. It stops with an error if a packet entry has no grade.
@@ -147,7 +147,7 @@ How the script scores what graders don't see:
 
 Graders get `GRADER.md` and one packet each. They never see this file, so these notes stay out of what they read.
 
-- Before packeting, `summarize.ts --bakeoff` relabels captured files as "File 1", "File 2", and so on. Real paths are kept in `blind-key.json`.
+- Before packeting, `summarize-bakeoff.ts` relabels captured files as "File 1", "File 2", and so on. Real paths are kept in `blind-key.json`.
 - It also replaces known arm markers with `[removed]`. The list is `ARM_MARKERS` in `grade.ts`. It covers pipeline banners, stage names, "DTP", skill names, `.scratch/`, `docs/superpowers/` and `docs/agents/` paths, and spec file names (`SPEC.md`, `spec.md`, `issues/<name>`).
 - One-word skill names count only in command or skill form: `/deepen`, `` `deepen` ``, or "deepen skill". Plain words like "deepen the analysis" stay.
 - **The shape of `/deepen`'s `SPEC.md` template is still recognizable.** Arm D is the only arm given that template, and its section headings survive.

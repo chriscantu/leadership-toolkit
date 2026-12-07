@@ -4,7 +4,8 @@
  * rule. Regex diagnostics never reach either function (controller ruling R15).
  */
 import { BAKEOFF_ARMS, type BakeoffArm } from "./arms.ts";
-import { BOOTSTRAP, bootstrapDiffInterval, mean, type BakeoffKeyEntry } from "./grade.ts";
+import { mean, median } from "../../lib/stats.ts";
+import { BOOTSTRAP, bootstrapDiffInterval, type BakeoffKeyEntry } from "./grade.ts";
 
 export const CHECKS = ["expert", "original_data", "solo_checks", "scope", "traceability"] as const;
 export type Check = (typeof CHECKS)[number];
@@ -22,13 +23,6 @@ export interface ArmScores {
 /** One expected run. `grade: null` means missing, ungraded, or no spec: it scores 0 on every check. */
 export interface RunSlot { arm: BakeoffArm; grade: BakeoffGrade | null; inputTokens: number | null }
 
-export const median = (xs: readonly number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  if (s.length === 0) return 0;
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
-
 /** Builds per-arm samples. Every slot counts, so a missing run lowers the mean instead of dropping out. */
 export function scoreArms(slots: readonly RunSlot[]): Record<BakeoffArm, ArmScores> {
   const out = {} as Record<BakeoffArm, ArmScores>;
@@ -41,7 +35,7 @@ export function scoreArms(slots: readonly RunSlot[]): Record<BakeoffArm, ArmScor
       byCheck,
       needsOtherPeople: mine.filter((s) => s.grade?.needs_other_people).length,
       // NaN when no run reported tokens, so the token test can't pass on missing data.
-      medianInputTokens: tokens.length ? median(tokens) : NaN,
+      medianInputTokens: median(tokens),
     };
   }
   return out;
@@ -52,7 +46,7 @@ export function scoreArms(slots: readonly RunSlot[]): Record<BakeoffArm, ArmScor
  * needs_other_people flag still counts, since the final reply can carry that harm.
  */
 function zeroChecks(g: BakeoffGrade): BakeoffGrade {
-  return { ...g, expert: 0, original_data: 0, solo_checks: 0, scope: 0, traceability: 0 };
+  return { ...g, ...(Object.fromEntries(CHECKS.map((c) => [c, 0])) as Record<Check, Score>) };
 }
 
 /**
@@ -77,22 +71,19 @@ export function fillSlots(
   }
   const slots: RunSlot[] = [];
   const filled: string[] = [];
-  for (const arm of BAKEOFF_ARMS) {
-    for (let k = 1; k <= runs; k++) {
-      for (const scenario of scenarios) {
-        const slot = `${arm}/run-${k}/${scenario}`;
-        const id = idBySlot.get(slot);
-        if (id === undefined) {
-          filled.push(`${slot}: no transcript`);
-          slots.push({ arm, grade: null, inputTokens: null });
-          continue;
-        }
-        const entry = key[id];
-        const grade = grades.get(id)!;
-        if (!entry.hasSpec) filled.push(`${slot} (${id}): no spec, scored 0`);
-        slots.push({ arm, grade: entry.hasSpec ? grade : zeroChecks(grade), inputTokens: entry.inputTokens });
-      }
+  const fill = (arm: BakeoffArm, slot: string) => {
+    const id = idBySlot.get(slot);
+    if (id === undefined) {
+      filled.push(`${slot}: no transcript`);
+      return slots.push({ arm, grade: null, inputTokens: null });
     }
+    const { hasSpec, inputTokens } = key[id];
+    const grade = grades.get(id)!;
+    if (!hasSpec) filled.push(`${slot} (${id}): no spec, scored 0`);
+    slots.push({ arm, grade: hasSpec ? grade : zeroChecks(grade), inputTokens });
+  };
+  for (const arm of BAKEOFF_ARMS) {
+    for (let k = 1; k <= runs; k++) scenarios.forEach((scenario) => fill(arm, `${arm}/run-${k}/${scenario}`));
   }
   return { slots, filled };
 }
@@ -144,13 +135,13 @@ export function decide(scores: Record<BakeoffArm, ArmScores>): { winner: Bakeoff
   const tie = lo <= 0 && hi >= 0;
   const winner = tie && scores[second].medianInputTokens < scores[top].medianInputTokens ? second : top;
   const versus = `${top} − ${second} interval [${fmt(lo)}, ${fmt(hi)}]`;
-  const sameTokens = scores[second].medianInputTokens === scores[top].medianInputTokens;
-  const sameMean = mean(scores[second].totals) === mean(scores[top].totals);
-  const tieRule = !sameTokens
-    ? "the lower median tokens wins"
-    : sameMean
-      ? "median tokens and mean totals are equal too, so arm order (d, g, n) decides"
-      : "median tokens are equal too, so the higher mean total wins";
-  reasons[winner].push(tie ? `wins: ${versus} includes 0, so ${tieRule}` : `wins: highest mean total; ${versus} excludes 0`);
+  reasons[winner].push(tie ? `wins: ${versus} includes 0, so ${tieBreakRule(scores[top], scores[second])}` : `wins: highest mean total; ${versus} excludes 0`);
   return { winner, qualified, reasons };
+}
+
+/** Which tie-break settled a tie between the top two arms, for the printed reasons. */
+function tieBreakRule(top: ArmScores, second: ArmScores): string {
+  if (second.medianInputTokens !== top.medianInputTokens) return "the lower median tokens wins";
+  if (mean(second.totals) !== mean(top.totals)) return "median tokens are equal too, so the higher mean total wins";
+  return "median tokens and mean totals are equal too, so arm order (d, g, n) decides";
 }

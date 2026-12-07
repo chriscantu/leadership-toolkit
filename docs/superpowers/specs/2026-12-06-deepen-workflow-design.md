@@ -118,6 +118,9 @@ Every requirement needs a check. A requirement without one is listed under Open 
   - The pass/fail patterns run on the whole transcript, not just the spec, and count as diagnostics only.
 - **Runs:** 4 arms × 5 scenarios × 5 runs = 100 sessions, roughly 60–90 minutes of the usage window.
 
+- **Eval privacy:** `bin/setup-eval-home.fish` denies eval sessions reads of the maintainer's other projects under `~/repos/` and `~/orca/`, except the checkout under test. A smoke run had listed and read a private repo.
+- **Carve-out regression check (`rules-evals/deepen-carveout/`):** two scenarios. A typed `/deepen` runs without the planning pipeline taking over, and a plain planning prompt still starts problem definition. It shows whether the pipeline needs a carve-out for `/deepen`.
+
 **Scoring:**
 - **Blind rubric, 0–2 per check:**
   1. expert extras;
@@ -145,18 +148,19 @@ This lets G or N win even if D fails, and a tie never overrides a qualification 
 ### 5. Usage analytics (`bin/workflow-stats.ts`)
 
 - **Source:** the local session transcripts in `~/.claude/projects/**/*.jsonl`, which are already written. Nothing is added at runtime, so there is no per-prompt cost.
-- **Session grouping:** by skills invoked: `deepen`, `grilling`/`grill-me`, `define-the-problem`, Anthropic interview prompt (text match), or none.
+- **Session grouping:** by skills invoked: `deepen`, `grilling`/`grill-me`, `define-the-problem`, Anthropic interview prompt (text match), or none. `--since` filters by session start, and an invalid date is an error.
 - **Metrics per group:**
   - sessions;
   - median input tokens, split into fresh and cached;
   - output tokens;
-  - user turns before the first file edit;
+  - user turns before the spec is written. Every workflow is timed to the same milestone. The first edit of any file was not a fair measure: the pipeline writes problem docs and memory notes before its spec.
   - user corrections (a text heuristic, labeled as approximate);
-  - whether `SPEC.md` was written;
-  - review verdicts (`total/pass/fail/untested`) from `REVIEW.md` summary lines found in the project.
+  - specs written, counting each workflow's spec location: `SPEC.md`, `.scratch/<slug>/spec.md` (grilling) and `docs/superpowers/specs/*.md` (the pipeline);
+  - review count and pass rate (`pass/total`), from the `REVIEW.md` summary line each session (or its review subagent) wrote. The script reads it from the transcript, so no project folder has to be searched.
+  - sessions of another workflow that also ran problem definition ("also ran pipeline"). Such sessions blur the comparison.
 - **Output:** a markdown report written to a local, git-ignored path (`~/.claude-workflow-stats/report-YYYY-MM-DD.md`). Counts only, no message text.
 - **Baseline:** run once now over all existing history (about 33 days, back to 2026-11-03), before any switch. Transcript retention stays at the default. The maintainer's heavy use only started this past month, so that window is enough. Then run on demand. Each report also records a manual `/usage` snapshot, because cache accounting under the subscription is undocumented.
-- **Tests:** written test-first against synthetic JSONL fixtures in `tests/fixtures/workflow-stats/`.
+- **Tests:** written test-first against synthetic JSONL data in `tests/data/workflow-stats/`. It isn't in `tests/fixtures/`, because `validate.fish` treats every folder there as an eval fixture.
 
 ### 6. Removal, conditional and in a separate PR
 

@@ -3,6 +3,7 @@
  * a seeded shuffle so graders see outputs without arm labels, and, for the
  * bake-off, transcript parsing and a seeded bootstrap interval.
  */
+import { fenceFor } from "../../lib/markdown-fence.ts";
 
 export interface Usage { input: number; output: number }
 
@@ -159,16 +160,13 @@ export function specForPacket(files: readonly CapturedFile[]): string {
     .join("\n\n");
 }
 
-/** Fences markdown so its own headings can't break the packet's structure (same rule as the runner). */
+/** Fences markdown so its own headings can't break the packet's structure. */
 export function fenced(text: string): string {
-  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length));
-  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  const fence = fenceFor(text);
   return `${fence}markdown\n${text}\n${fence}`;
 }
 
 export const BOOTSTRAP = { iters: 10000, seed: 20261206, level: 0.9 } as const;
-
-export const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
  * Percentile bootstrap interval of mean(a) − mean(b): each arm is resampled

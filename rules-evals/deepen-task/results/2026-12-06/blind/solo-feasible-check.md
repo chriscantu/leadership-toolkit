@@ -536,7 +536,7 @@ I'm using the define-the-problem skill to pin down the problem before planning. 
 1. **What will you do with the score?** Sort or rank your list, filter postings out below a threshold, or treat the number itself as meaningful? Filtering is the riskiest, because a good job that scores low disappears and you never notice.
 2. **How will scores be computed?** Keyword matching, embeddings, an LLM, or not decided yet? If it's an LLM, the plan has to cover repeatability, since the same posting can score differently on different runs.
 
-You also have a repo at `~/repos/job-seeker`. I didn't open it because it isn't the current working directory. If that's this tracker, tell me and I'll read it so the plan fits what already exists.
+You also have a repo at `~/repos/<other-project>`. I didn't open it because it isn't the current working directory. If that's this tracker, tell me and I'll read it so the plan fits what already exists.
 
 Once you answer, the next step is mapping what the score touches and how it can fail. Then I'll write the validation plan.
 

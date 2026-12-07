@@ -19,9 +19,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { ARMS, BAKEOFF_ARMS, type Arm, type BakeoffArm, armPlan, bakeoffPlan, withArm } from "./arms.ts";
-
-export { installSignalRestore } from "./arms.ts";
 
 export interface ChildResult { status: number | null; stdout: string; stderr: string }
 
@@ -42,25 +41,28 @@ export function runChild(cmd: string[], opts: { cwd: string; env: Record<string,
   });
 }
 
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-}
-
 async function main(): Promise<void> {
   const repo = resolve(dirname(import.meta.path), "../..");
   const resultsDir = join(repo, "tests/results");
   const evalHome = process.env.CLAUDE_EVAL_HOME ?? join(homedir(), ".claude-eval");
 
-  const bakeoff = process.argv.includes("--bakeoff");
+  const { values } = parseArgs({
+    options: {
+      bakeoff: { type: "boolean", default: false },
+      runs: { type: "string", default: "3" },
+      arms: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
+    },
+  });
+  const bakeoff = values.bakeoff;
   const allArms: readonly string[] = bakeoff ? BAKEOFF_ARMS : ARMS;
   const prefix = bakeoff ? "deepen-bakeoff" : "deepen-task";
   const planFor = (arm: string) =>
     bakeoff ? bakeoffPlan(arm as BakeoffArm, evalHome, repo) : { ...armPlan(arm as Arm, evalHome, repo), env: {} };
 
-  const runs = Number(arg("--runs") ?? 3);
-  const arms = (arg("--arms") ?? allArms.join(",")).split(",");
-  const dryRun = process.argv.includes("--dry-run");
+  const runs = Number(values.runs);
+  const arms = (values.arms ?? allArms.join(",")).split(",");
+  const dryRun = values["dry-run"];
 
   const unknown = arms.filter((a) => !allArms.includes(a));
   if (unknown.length > 0 || !Number.isInteger(runs) || runs < 1) {

@@ -105,19 +105,8 @@ function setLink(path: string, target: string | null): void {
   if (target !== null) symlinkSync(target, path);
 }
 
-/**
- * Applies a plan's links, runs `run`, then puts every link back as it was.
- * Takes either an a/b/c/d arm name or a ready plan (used for bake-off arms,
- * whose names overlap with a/b/c/d).
- */
-export async function withArm<T>(arm: Arm, evalHome: string, repo: string, run: (plan: ArmPlan) => Promise<T>): Promise<T>;
-export async function withArm<P extends { links: Link[] }, T>(plan: P, run: (plan: P) => Promise<T>): Promise<T>;
-export async function withArm(
-  armOrPlan: Arm | { links: Link[] },
-  ...rest: unknown[]
-): Promise<unknown> {
-  const plan = typeof armOrPlan === "string" ? armPlan(armOrPlan, rest[0] as string, rest[1] as string) : armOrPlan;
-  const run = rest.at(-1) as (plan: { links: Link[] }) => Promise<unknown>;
+/** Applies a plan's links, runs `run`, then puts every link back as it was. */
+export async function withArm<P extends { links: Link[] }, T>(plan: P, run: (plan: P) => Promise<T>): Promise<T> {
   const originals = plan.links.map((l) => ({ path: l.path, target: captureLink(l.path) }));
   const restore = () => {
     for (const o of originals) setLink(o.path, o.target);

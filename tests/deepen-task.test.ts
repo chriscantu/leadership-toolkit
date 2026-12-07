@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { buildBaseSuite, buildMetaSuite, buildBakeoffSuite, META_PROMPT, REPEAT_PROMPT } from "../rules-evals/deepen-task/build-suites.ts";
 import { loadEvalFile } from "./evals-lib.ts";
 import { createHash } from "node:crypto";
-import { armPlan, withArm, ARMS, BAKEOFF_ARMS, bakeoffPlan } from "../rules-evals/deepen-task/arms.ts";
-import { installSignalRestore } from "../rules-evals/deepen-task/run-arms.ts";
+import { armPlan, withArm, ARMS, BAKEOFF_ARMS, bakeoffPlan, installSignalRestore } from "../rules-evals/deepen-task/arms.ts";
+import { runChild } from "../rules-evals/deepen-task/run-arms.ts";
 import { extractUsage, blindOrder } from "../rules-evals/deepen-task/grade.ts";
 
 const repo = resolve(import.meta.dir, "..");
@@ -143,13 +143,13 @@ describe("arm runner", () => {
   test("withArm applies links during the run and restores the folder afterwards", async () => {
     const { home, orig } = fakeEvalHome();
     let seen = "";
-    await withArm("d", home, repo, async () => {
+    await withArm(armPlan("d", home, repo), async () => {
       seen = readlinkSync(join(home, "rules", "think-before-coding.md"));
     });
     expect(seen).toContain("think-before-coding.arm-d.md");
     expect(readlinkSync(join(home, "rules", "think-before-coding.md"))).toBe(orig);
 
-    await withArm("c", home, repo, async () => {
+    await withArm(armPlan("c", home, repo), async () => {
       expect(lstatSync(join(home, "skills", "prove-it")).isSymbolicLink()).toBe(true);
     });
     expect(existsSync(join(home, "skills", "prove-it"))).toBe(false);
@@ -157,14 +157,14 @@ describe("arm runner", () => {
 
   test("withArm restores even when the run throws", async () => {
     const { home, orig } = fakeEvalHome();
-    await expect(withArm("d", home, repo, async () => { throw new Error("boom"); })).rejects.toThrow("boom");
+    await expect(withArm(armPlan("d", home, repo), async () => { throw new Error("boom"); })).rejects.toThrow("boom");
     expect(readlinkSync(join(home, "rules", "think-before-coding.md"))).toBe(orig);
   });
 
   test("withArm refuses to clobber a real (non-link) file", async () => {
     const { home } = fakeEvalHome();
     mkdirSync(join(home, "skills", "prove-it"));
-    await expect(withArm("c", home, repo, async () => {})).rejects.toThrow(/not a symlink/);
+    await expect(withArm(armPlan("c", home, repo), async () => {})).rejects.toThrow(/not a symlink/);
   });
 });
 
@@ -264,6 +264,15 @@ describe("bake-off arms", () => {
     for (const [rel, target] of Object.entries(originals)) expect(readlinkSync(join(home, rel))).toBe(target);
     expect(isLink(join(home, "skills/deepen"))).toBe(false);
   }, 10000);
+
+  test("runChild collects stdout, stderr and the exit status", async () => {
+    const r = await runChild(["sh", "-c", "echo out; echo err >&2; exit 3"], { cwd: repo, env: process.env });
+    expect(r).toEqual({ status: 3, stdout: "out\n", stderr: "err\n" });
+  });
+
+  test("runChild rejects when the command can't start", async () => {
+    await expect(runChild(["/no/such/command"], { cwd: repo, env: process.env })).rejects.toThrow();
+  });
 
   test("vendored Pocock files are byte-for-byte the commit-pinned upstream copies", () => {
     // Git blob SHAs reported by the GitHub contents API at the pinned commit when

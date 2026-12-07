@@ -1,14 +1,19 @@
 #!/usr/bin/env bun
 // Reports per-workflow usage metrics from local Claude Code session transcripts.
-// Reads only structure (tool names, token counts); never emits user message text.
+// Reads only structure (tool names, token counts, review summary lines); never emits user message text.
+//
+// Usage: bun run bin/workflow-stats.ts [--since YYYY-MM-DD] [--projects <dir>] [--out <dir>]
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { median, sum } from "../lib/stats.ts";
 
 export type Workflow = "deepen" | "grilling" | "pipeline" | "anthropic-interview" | "none";
 
 export interface TranscriptEvent {
   type?: string;
+  timestamp?: string;
   /** Set on text the harness injects (skill bodies, caveats), which no human typed. */
   isMeta?: boolean;
   message?: {
@@ -19,19 +24,6 @@ export interface TranscriptEvent {
   };
 }
 
-export interface SessionMetrics {
-  workflow: Workflow;
-  inputFresh: number;
-  inputCached: number;
-  output: number;
-  userTurnsBeforeFirstEdit: number | null;
-  corrections: number;
-  specWritten: boolean;
-  /** Another workflow's session that also ran problem definition (see pipelineAlsoRan). */
-  alsoPipeline: boolean;
-  skippedLines: number;
-}
-
 export interface ReviewSummary {
   total: number;
   pass: number;
@@ -39,17 +31,40 @@ export interface ReviewSummary {
   untested: number;
 }
 
+export interface SessionMetrics {
+  workflow: Workflow;
+  /** A non-pipeline session that also ran problem definition, which blurs the comparison. */
+  alsoPipeline: boolean;
+  inputFresh: number;
+  inputCached: number;
+  output: number;
+  /** Human turns up to the spec write: the same milestone for every workflow. Null when no spec. */
+  userTurnsBeforeSpec: number | null;
+  corrections: number;
+  specWritten: boolean;
+  /** Summary line of the last REVIEW.md this session (or its subagents) wrote. */
+  review: ReviewSummary | null;
+  /** First event's timestamp in ms, or null when no event has one. */
+  startedAt: number | null;
+  skippedLines: number;
+}
+
 interface ToolUse {
   name?: string;
-  input?: { skill?: string; file_path?: string };
+  input?: { skill?: string; file_path?: string; content?: string };
 }
 
 const WORKFLOW_ORDER: Workflow[] = ["deepen", "grilling", "pipeline", "anthropic-interview", "none"];
+const PROBLEM_DEFINITION = "define-the-problem";
 const INTERVIEW_RE = /interview me until you could write the spec/i;
 // A slash command the user types is logged as user text, not as a Skill tool call.
 // /deepen is user-invoked only, so this is its one trace. Names map to workflows below.
 const TYPED_COMMAND_RE = /<command-name>\/(deepen|grill-me|grilling|define-the-problem)<\/command-name>/g;
 const CORRECTION_RE = /^(no|nope|that's not|that is not|wrong|actually|stop|don't)\b/i;
+// Where each workflow writes its spec: SPEC.md (/deepen, the interview prompt),
+// .scratch/<slug>/spec.md (grilling), docs/superpowers/specs/*.md (the pipeline).
+const SPEC_PATH_RE = /(^|\/)spec\.md$|(^|\/)docs\/superpowers\/specs\/[^/]+\.md$/i;
+const REVIEW_PATH_RE = /(^|\/)REVIEW\.md$/;
 
 function contentBlocks(e: TranscriptEvent): Record<string, unknown>[] {
   const c = e.message?.content;
@@ -59,6 +74,10 @@ function contentBlocks(e: TranscriptEvent): Record<string, unknown>[] {
 function toolUses(e: TranscriptEvent): ToolUse[] {
   if (e.type !== "assistant") return [];
   return contentBlocks(e).filter((b) => b?.type === "tool_use") as ToolUse[];
+}
+
+function writesTo(e: TranscriptEvent, pathRe: RegExp): ToolUse[] {
+  return toolUses(e).filter((t) => t.name === "Write" && pathRe.test(t.input?.file_path ?? ""));
 }
 
 function userText(e: TranscriptEvent): string | null {
@@ -101,21 +120,74 @@ function sessionSignals(events: TranscriptEvent[]): { skills: Set<string>; inter
   return { skills, interview };
 }
 
-/**
- * True when a session classified as another workflow also ran problem definition.
- * Flags /deepen sessions where the pipeline took over too, which would blur the comparison.
- */
-export function pipelineAlsoRan(events: TranscriptEvent[]): boolean {
-  return classifySession(events) !== "pipeline" && sessionSignals(events).skills.has("define-the-problem");
-}
-
-export function classifySession(events: TranscriptEvent[]): Workflow {
-  const { skills, interview } = sessionSignals(events);
+function workflowOf(skills: Set<string>, interview: boolean): Workflow {
   if (skills.has("deepen")) return "deepen";
   if (["grilling", "grill-me", "grill-with-docs"].some((s) => skills.has(s))) return "grilling";
-  if (skills.has("define-the-problem")) return "pipeline";
+  if (skills.has(PROBLEM_DEFINITION)) return "pipeline";
   if (interview) return "anthropic-interview";
   return "none";
+}
+
+export function classifySession(events: TranscriptEvent[]): { workflow: Workflow; alsoPipeline: boolean } {
+  const { skills, interview } = sessionSignals(events);
+  const workflow = workflowOf(skills, interview);
+  return { workflow, alsoPipeline: workflow !== "pipeline" && skills.has(PROBLEM_DEFINITION) };
+}
+
+/**
+ * Token totals across the main and subagent transcripts. One API response is
+ * written as several assistant lines sharing message.id with identical usage,
+ * so the last line per id is kept and each response counts once.
+ */
+function tokenTotals(events: TranscriptEvent[]): Pick<SessionMetrics, "inputFresh" | "inputCached" | "output"> {
+  const usageById = new Map<string, Record<string, number | undefined>>();
+  events.forEach((e, i) => {
+    const u = e.message?.usage;
+    if (e.type === "assistant" && u) usageById.set(e.message?.id ?? `anonymous-${i}`, u);
+  });
+  const usages = [...usageById.values()];
+  return {
+    inputFresh: sum(usages.map((u) => u.input_tokens ?? 0)),
+    inputCached: sum(usages.map((u) => (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0))),
+    output: sum(usages.map((u) => u.output_tokens ?? 0)),
+  };
+}
+
+/** Human turns, corrections, and the turn count when the spec was first written (main transcript only). */
+function turnStats(events: TranscriptEvent[]): Pick<SessionMetrics, "userTurnsBeforeSpec" | "corrections" | "specWritten"> {
+  let userTurns = 0;
+  let corrections = 0;
+  let userTurnsBeforeSpec: number | null = null;
+  for (const e of events) {
+    const text = userText(e);
+    if (text !== null) {
+      userTurns++;
+      if (CORRECTION_RE.test(text.trimStart().slice(0, 80))) corrections++;
+    }
+    if (userTurnsBeforeSpec === null && writesTo(e, SPEC_PATH_RE).length > 0) userTurnsBeforeSpec = userTurns;
+  }
+  return { userTurnsBeforeSpec, corrections, specWritten: userTurnsBeforeSpec !== null };
+}
+
+const timeOf = (e: TranscriptEvent): number | null => {
+  const ms = Date.parse(e.timestamp ?? "");
+  return Number.isNaN(ms) ? null : ms;
+};
+
+/**
+ * Summary line of the latest REVIEW.md write. `/deepen review` may write it from
+ * a subagent, and `events` lists the main transcript before the subagents', so
+ * writes are ordered by timestamp (stable, so untimed writes keep file order).
+ */
+function lastReview(events: TranscriptEvent[]): ReviewSummary | null {
+  const writes = events.flatMap((e) => writesTo(e, REVIEW_PATH_RE).map((t) => ({ at: timeOf(e) ?? 0, content: t.input?.content ?? "" })));
+  const latest = writes.sort((a, b) => a.at - b.at).at(-1);
+  return latest ? parseReviewSummary(latest.content) : null;
+}
+
+function startedAt(events: TranscriptEvent[]): number | null {
+  const first = events.find((e) => e.timestamp);
+  return first ? timeOf(first) : null;
 }
 
 function subagentFiles(dir: string, sessionFile: string): string[] {
@@ -128,54 +200,16 @@ function subagentFiles(dir: string, sessionFile: string): string[] {
 
 export function sessionMetrics(dir: string, sessionFile: string): SessionMetrics {
   const main = readEvents(join(dir, sessionFile));
-  const m: SessionMetrics = {
-    workflow: classifySession(main.events),
-    inputFresh: 0,
-    inputCached: 0,
-    output: 0,
-    userTurnsBeforeFirstEdit: null,
-    corrections: 0,
-    specWritten: false,
-    alsoPipeline: pipelineAlsoRan(main.events),
-    skippedLines: main.skipped,
+  const subagents = subagentFiles(dir, sessionFile).map(readEvents);
+  const allEvents = [main, ...subagents].flatMap((t) => t.events);
+  return {
+    ...classifySession(main.events),
+    ...tokenTotals(allEvents),
+    ...turnStats(main.events),
+    review: lastReview(allEvents),
+    startedAt: startedAt(main.events),
+    skippedLines: sum([main, ...subagents].map((t) => t.skipped)),
   };
-
-  // One API response is written as several assistant lines sharing message.id
-  // with identical usage; keep the last line per id so it counts once.
-  const usageByKey = new Map<string, Record<string, number | undefined>>();
-  let anonymous = 0;
-  const addUsage = (e: TranscriptEvent) => {
-    const u = e.message?.usage;
-    if (e.type !== "assistant" || !u) return;
-    usageByKey.set(e.message?.id ?? `anon-${anonymous++}`, u);
-  };
-
-  let userTurns = 0;
-  for (const e of main.events) {
-    addUsage(e);
-    const text = userText(e);
-    if (text !== null) {
-      userTurns++;
-      if (CORRECTION_RE.test(text.trimStart().slice(0, 80))) m.corrections++;
-    }
-    for (const t of toolUses(e)) {
-      const isEdit = t.name === "Edit" || t.name === "Write";
-      if (isEdit && m.userTurnsBeforeFirstEdit === null) m.userTurnsBeforeFirstEdit = userTurns;
-      if (t.name === "Write" && /(^|\/)spec\.md$/i.test(t.input?.file_path ?? "")) m.specWritten = true;
-    }
-  }
-
-  for (const f of subagentFiles(dir, sessionFile)) {
-    const sub = readEvents(f);
-    m.skippedLines += sub.skipped;
-    sub.events.forEach(addUsage);
-  }
-  for (const u of usageByKey.values()) {
-    m.inputFresh += u.input_tokens ?? 0;
-    m.inputCached += (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-    m.output += u.output_tokens ?? 0;
-  }
-  return m;
 }
 
 export function parseReviewSummary(md: string): ReviewSummary | null {
@@ -191,91 +225,86 @@ export function parseReviewSummary(md: string): ReviewSummary | null {
   return { total, pass, fail, untested };
 }
 
-function median(xs: number[]): number | null {
-  if (xs.length === 0) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = s.length >> 1;
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+/** `--since` as ms since the epoch; 0 (all history) when absent. */
+export function parseSince(since: string | undefined): number {
+  if (since === undefined) return 0;
+  const ms = Date.parse(since);
+  if (Number.isNaN(ms)) throw new Error(`--since: not a date: ${since} (use YYYY-MM-DD)`);
+  return ms;
 }
 
-const fmt = (n: number | null) => (n === null ? "-" : String(Math.round(n * 10) / 10));
+const fmt = (n: number) => (Number.isNaN(n) ? "-" : String(Math.round(n * 10) / 10));
+const medianOf = (g: SessionMetrics[], pick: (r: SessionMetrics) => number | null) =>
+  fmt(median(g.map(pick).filter((n): n is number => n !== null)));
+const countOf = (g: SessionMetrics[], pick: (r: SessionMetrics) => number | boolean) =>
+  String(sum(g.map((r) => Number(pick(r)))));
 
-export function renderReport(rows: SessionMetrics[], reviews: ReviewSummary[], usageNote: string): string {
-  const out: string[] = ["# Workflow stats", "", `Usage snapshot: ${usageNote}`, ""];
-  out.push(
-    "| workflow | sessions | median fresh input | median cached input | median output | median user turns before first edit | corrections (approx.) | specs written | skipped lines | also ran pipeline |",
-    "|---|---|---|---|---|---|---|---|---|---|",
-  );
+function reviewPassRate(g: SessionMetrics[]): string {
+  const reviews = g.flatMap((r) => (r.review ? [r.review] : []));
+  const total = sum(reviews.map((r) => r.total));
+  if (total === 0) return "-";
+  const pass = sum(reviews.map((r) => r.pass));
+  return `${pass}/${total} (${Math.round((100 * pass) / total)}%)`;
+}
+
+/** Report columns after "workflow": header and how each workflow's cell is computed, kept together so they can't drift. */
+const COLUMNS: [string, (g: SessionMetrics[]) => string][] = [
+  ["sessions", (g) => String(g.length)],
+  ["median fresh input", (g) => medianOf(g, (r) => r.inputFresh)],
+  ["median cached input", (g) => medianOf(g, (r) => r.inputCached)],
+  ["median output", (g) => medianOf(g, (r) => r.output)],
+  ["median user turns before spec", (g) => medianOf(g, (r) => r.userTurnsBeforeSpec)],
+  ["corrections (approx.)", (g) => countOf(g, (r) => r.corrections)],
+  ["specs written", (g) => countOf(g, (r) => r.specWritten)],
+  ["reviews", (g) => countOf(g, (r) => r.review !== null)],
+  ["review pass rate", reviewPassRate],
+  ["skipped lines", (g) => countOf(g, (r) => r.skippedLines)],
+  ["also ran pipeline", (g) => countOf(g, (r) => r.alsoPipeline)],
+];
+
+const tableRow = (cells: string[]) => `| ${cells.join(" | ")} |`;
+
+export function renderReport(rows: SessionMetrics[], usageNote: string): string {
+  const out = [
+    "# Workflow stats",
+    "",
+    `Usage snapshot: ${usageNote}`,
+    "",
+    tableRow(["workflow", ...COLUMNS.map(([header]) => header)]),
+    tableRow(Array(COLUMNS.length + 1).fill("---")),
+  ];
   for (const w of WORKFLOW_ORDER) {
     const g = rows.filter((r) => r.workflow === w);
-    if (g.length === 0) continue;
-    const turns = g.map((r) => r.userTurnsBeforeFirstEdit).filter((n): n is number => n !== null);
-    out.push(
-      `| ${w} | ${g.length} | ${fmt(median(g.map((r) => r.inputFresh)))} | ${fmt(median(g.map((r) => r.inputCached)))} | ${fmt(median(g.map((r) => r.output)))} | ${fmt(median(turns))} | ${g.reduce((a, r) => a + r.corrections, 0)} | ${g.filter((r) => r.specWritten).length} | ${g.reduce((a, r) => a + r.skippedLines, 0)} | ${g.filter((r) => r.alsoPipeline).length} |`,
-    );
-  }
-  if (reviews.length > 0) {
-    const sum = (k: keyof ReviewSummary) => reviews.reduce((a, r) => a + r[k], 0);
-    out.push(
-      "",
-      "## Deepen reviews",
-      "",
-      `${reviews.length} review(s): total=${sum("total")} pass=${sum("pass")} fail=${sum("fail")} untested=${sum("untested")}`,
-    );
+    if (g.length > 0) out.push(tableRow([w, ...COLUMNS.map(([, cell]) => cell(g))]));
   }
   return out.join("\n") + "\n";
 }
 
-function parseArgs(argv: string[]) {
-  const a = {
-    projects: join(homedir(), ".claude", "projects"),
-    since: null as string | null,
-    reviews: [] as string[],
-    out: join(homedir(), ".claude-workflow-stats"),
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i];
-    if (flag === "--projects") a.projects = argv[++i];
-    else if (flag === "--since") a.since = argv[++i];
-    else if (flag === "--out") a.out = argv[++i];
-    else if (flag === "--reviews") {
-      while (i + 1 < argv.length && !argv[i + 1].startsWith("--")) a.reviews.push(argv[++i]);
-    }
-  }
-  return a;
-}
-
-function findReviewFiles(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  const found: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) found.push(...findReviewFiles(p));
-    else if (name === "REVIEW.md") found.push(p);
-  }
-  return found;
+function sessionFiles(projectsDir: string): { dir: string; file: string }[] {
+  return readdirSync(projectsDir)
+    .map((proj) => join(projectsDir, proj))
+    .filter((dir) => statSync(dir).isDirectory())
+    .flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".jsonl")).map((file) => ({ dir, file })));
 }
 
 function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const sinceMs = args.since ? Date.parse(args.since) : 0;
-  const rows: SessionMetrics[] = [];
-  for (const proj of readdirSync(args.projects)) {
-    const dir = join(args.projects, proj);
-    if (!statSync(dir).isDirectory()) continue;
-    for (const f of readdirSync(dir)) {
-      if (!f.endsWith(".jsonl")) continue;
-      if (statSync(join(dir, f)).mtimeMs < sinceMs) continue;
-      rows.push(sessionMetrics(dir, f));
-    }
-  }
-  const reviews = args.reviews
-    .flatMap(findReviewFiles)
-    .map((p) => parseReviewSummary(readFileSync(p, "utf8")))
-    .filter((r): r is ReviewSummary => r !== null);
-  const md = renderReport(rows, reviews, "(paste /usage numbers here)");
-  mkdirSync(args.out, { recursive: true });
-  const file = join(args.out, `report-${new Date().toISOString().slice(0, 10)}.md`);
+  const { values } = parseArgs({
+    options: {
+      projects: { type: "string", default: join(homedir(), ".claude", "projects") },
+      since: { type: "string" },
+      out: { type: "string", default: join(homedir(), ".claude-workflow-stats") },
+    },
+  });
+  const sinceMs = parseSince(values.since);
+  const rows = sessionFiles(values.projects)
+    .map(({ dir, file }) => ({ metrics: sessionMetrics(dir, file), mtimeMs: statSync(join(dir, file)).mtimeMs }))
+    // A session with no timestamps falls back to its file's modified time.
+    .filter(({ metrics, mtimeMs }) => (metrics.startedAt ?? mtimeMs) >= sinceMs)
+    .map(({ metrics }) => metrics);
+  // /usage is an interactive command with no file or API behind it, so its numbers are pasted in by hand.
+  const md = renderReport(rows, "(paste /usage numbers here)");
+  mkdirSync(values.out, { recursive: true });
+  const file = join(values.out, `report-${new Date().toISOString().slice(0, 10)}.md`);
   writeFileSync(file, md);
   console.log(file);
 }

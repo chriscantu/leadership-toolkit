@@ -28,6 +28,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fenceFor } from "../lib/markdown-fence.ts";
 import { EvalConfigError, evalConfigEnv } from "./eval-config.ts";
 import {
   type EvalFile,
@@ -207,9 +208,8 @@ export function captureFiles(dir: string, patterns: readonly string[], seeded: r
 const seededPaths = (decoy: ValidatedScratchDecoy | undefined): string[] => Object.keys(decoy ?? {});
 
 /**
- * Render the `## Captured files` section. Each file's fence is one backtick
- * longer than the longest backtick run in its content, so a captured spec
- * with its own code blocks can't close the fence early.
+ * Render the `## Captured files` section. Each file gets its own fence
+ * (see fenceFor), so a captured spec with code blocks can't close it early.
  */
 function renderCapturedFiles(body: string[], files: readonly CapturedFile[] | undefined): void {
   if (!files) return;
@@ -219,8 +219,7 @@ function renderCapturedFiles(body: string[], files: readonly CapturedFile[] | un
     return;
   }
   for (const f of files) {
-    const longestRun = Math.max(0, ...(f.content.match(/`+/g) ?? []).map((run) => run.length));
-    const fence = "`".repeat(Math.max(3, longestRun + 1));
+    const fence = fenceFor(f.content);
     body.push(`### ${f.path}`, "", fence, f.content, fence, "");
   }
 }
