@@ -65,9 +65,10 @@ end
 # listed and read a private repo next to this one. Deny reads of every project
 # under ~/repos/, every worktree under ~/orca/workspaces/*/, and every folder
 # under ~/orca/projects/, except this checkout and any folder that contains it.
-# Assumption, needs a live check: Claude Code also feeds permission deny
-# Read(...) rules into the sandbox's filesystem read-deny list, which is what
-# blocks Bash cat/ls, not only the Read tool.
+# Checked live 2026-12-06 (bypassPermissions mode): both `ls <denied project>`
+# and a Read of a file inside it were refused. Claude Code's permission check
+# refused the ls by its path, before the sandbox ran it, so a command that
+# reaches a denied folder without naming it is not covered by this check.
 set -l repo_real (realpath $repo)
 set -l read_deny
 for dir in $HOME/repos/*/ $HOME/orca/workspaces/*/*/ $HOME/orca/projects/*/
