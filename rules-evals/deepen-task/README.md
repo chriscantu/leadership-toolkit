@@ -134,7 +134,7 @@ Run every step in your own terminal (fish), from this checkout.
 
 7. **Point the eval folder back.** From your main checkout, run `fish bin/setup-eval-home.fish`.
 
-- **Privacy.** `setup-eval-home.fish` denies eval sessions reads of your other projects: everything under `~/repos/`, `~/orca/workspaces/*/`, and `~/orca/projects/` except this checkout. Before you archive or share any transcript or packet, grep it for your home path and your personal repo names.
+- **Privacy.** `setup-eval-home.fish` denies eval sessions reads of your other projects: everything under `~/repos/`, `~/orca/workspaces/*/`, and `~/orca/projects/` except this checkout. It also blocks listing those three folders, so project names stay hidden. Before you archive or share any transcript or packet, grep it for your home path and your personal repo names.
 
 How the script scores what graders don't see:
 

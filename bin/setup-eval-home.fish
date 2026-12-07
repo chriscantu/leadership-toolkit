@@ -54,7 +54,7 @@ end
 ln -sfn $prod/plugins $eval_home/plugins; or exit 2
 
 # 2. Derive settings.json: hooks run from the eval folder; drop the updater;
-# deny reads of other projects.
+# deny reads of other projects and of the folders that list them.
 # This runs before link-config, which reads settings.json to decide whether
 # rules/execution-mode.md is loaded by a hook or must be linked.
 if not test -f $prod/settings.json
@@ -72,8 +72,7 @@ end
 # still can't read the folder. Checked live in eval sessions on 2026-12-06, in
 # bypassPermissions mode: a direct ls, a Read, and a variable-built ls were
 # refused by the permission check, and `find ~/repos/a11y*` ran but the
-# sandbox refused to read inside the denied folder. Folder names under
-# ~/repos/ stay visible, since only the folders' contents are denied.
+# sandbox refused to read inside the denied folder.
 set -l repo_real (realpath $repo)
 set -l read_deny
 for dir in $HOME/repos/*/ $HOME/orca/workspaces/*/*/ $HOME/orca/projects/*/
@@ -83,6 +82,17 @@ for dir in $HOME/repos/*/ $HOME/orca/workspaces/*/*/ $HOME/orca/projects/*/
     set -a read_deny "Read(/$real/**)"
 end
 set -l deny_json (jq -cn '$ARGS.positional | unique' --args $read_deny); or exit 2
+
+# The rules above hide each project's contents, but listing a root folder would
+# still show every project's name. So the sandbox also denies reading the roots
+# themselves, and allowRead lets this checkout back in. Looking up a path
+# through a denied folder still works (the sandbox allows stat, not listing),
+# so the checkout stays reachable.
+set -l root_deny
+for root in $HOME/repos $HOME/orca/workspaces $HOME/orca/projects
+    test -d $root; and set -a root_deny (realpath $root)
+end
+set -l roots_json (jq -cn '$ARGS.positional' --args $root_deny); or exit 2
 
 set -l filter '
   def fix: if (.command // "") | startswith($old)
@@ -98,10 +108,13 @@ set -l filter '
       )
     )
   end
-  | if ($deny | length) == 0 then . else
-      .permissions.deny = ((.permissions.deny // []) as $have | $have + ($deny - $have))
+  | def add_missing($xs): (. // []) as $have | $have + ($xs - $have);
+  if ($deny | length) == 0 then . else .permissions.deny |= add_missing($deny) end
+  | if ($roots | length) == 0 then . else
+      .sandbox.filesystem.denyRead |= add_missing($roots)
+      | .sandbox.filesystem.allowRead |= add_missing([$repo])
     end'
-jq --arg old "$prod/hooks/" --arg new "$eval_home/hooks/" --argjson deny "$deny_json" $filter $prod/settings.json > $eval_home/settings.json.tmp
+jq --arg old "$prod/hooks/" --arg new "$eval_home/hooks/" --argjson deny "$deny_json" --argjson roots "$roots_json" --arg repo $repo_real $filter $prod/settings.json > $eval_home/settings.json.tmp
 or begin
     rm -f $eval_home/settings.json.tmp
     echo "ERROR: could not derive $eval_home/settings.json" >&2

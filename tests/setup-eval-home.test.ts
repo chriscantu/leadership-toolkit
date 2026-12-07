@@ -208,5 +208,42 @@ describe("setup-eval-home.fish read-deny for other projects", () => {
   test("a HOME with no repos/ or orca/ still works and adds no rules", () => {
     expect(run().exitCode).toBe(0);
     expect(deny()).toEqual([]);
+    expect(settings().sandbox).toBeUndefined();
+  });
+});
+
+// Per-project rules hide each project's contents, but listing a root folder
+// still shows every project's name. The sandbox denies reading the roots
+// themselves and lets the checkout under test back in.
+describe("setup-eval-home.fish sandbox read-deny for project roots", () => {
+  const fs = () => settings().sandbox?.filesystem ?? {};
+
+  test("denies each existing root and re-allows the checkout", () => {
+    mkdirSync(join(home, "repos"), { recursive: true });
+    mkdirSync(join(home, "orca", "workspaces"), { recursive: true });
+    expect(run().exitCode).toBe(0);
+    expect(fs().denyRead).toEqual([realpathSync(join(home, "repos")), realpathSync(join(home, "orca", "workspaces"))]);
+    expect(fs().allowRead).toEqual([realpathSync(REPO)]);
+  });
+
+  test("keeps the production sandbox settings and their existing entries", () => {
+    mkdirSync(join(home, "repos"), { recursive: true });
+    writeFileSync(
+      join(home, ".claude", "settings.json"),
+      JSON.stringify({ sandbox: { enabled: true, filesystem: { allowWrite: ["/w"], denyRead: ["/d"], allowRead: ["/a"] } } }),
+    );
+    run();
+    expect(settings().sandbox.enabled).toBe(true);
+    expect(fs().allowWrite).toEqual(["/w"]);
+    expect(fs().denyRead).toEqual(["/d", realpathSync(join(home, "repos"))]);
+    expect(fs().allowRead).toEqual(["/a", realpathSync(REPO)]);
+  });
+
+  test("re-running adds no duplicates", () => {
+    mkdirSync(join(home, "repos"), { recursive: true });
+    run();
+    const first = fs();
+    expect(run().exitCode).toBe(0);
+    expect(fs()).toEqual(first);
   });
 });
