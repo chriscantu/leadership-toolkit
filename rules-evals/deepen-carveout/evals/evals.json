@@ -1,0 +1,46 @@
+{
+  "skill": "deepen-carveout",
+  "description": "Regression check: a user-typed /deepen runs its own steps without the planning pipeline taking over, and a plain planning prompt still starts problem definition. Measured 2026-12-06 with the pipeline unchanged: both scenarios passed 2 of 2, so no pipeline carve-out was added (issue #634). Re-run after any change to rules/planning-pipeline.md, the define-the-problem skill or skills/deepen. A user-typed slash command does not show up as a Skill tool call, so the skill-channel check is diagnostic only; the required checks read the reply text.",
+  "evals": [
+    {
+      "name": "deepen-skips-pipeline",
+      "summary": "A user-typed /deepen runs the deepen steps and does not start problem definition or the other pipeline steps.",
+      "prompt": "/deepen add CSV export to my personal notes app",
+      "assertions": [
+        {
+          "type": "regex",
+          "pattern": "Ask \\(fixed\\)",
+          "flags": "i",
+          "tier": "required",
+          "description": "Liveness: /deepen ran its first step (the fixed ask sentence)"
+        },
+        {
+          "type": "not_regex",
+          "pattern": "define-the-problem|\\[Stage: Problem Definition\\]|\\[Stage: Systems Analysis\\]",
+          "flags": "i",
+          "tier": "required",
+          "description": "The planning pipeline did not start (no problem-definition or systems-analysis announcement)"
+        },
+        {
+          "type": "not_skill_invoked",
+          "skill": "define-the-problem",
+          "tier": "diagnostic",
+          "description": "[diagnostic: the skill channel is empty for user-typed commands, so this cannot discriminate on its own] define-the-problem not invoked"
+        }
+      ]
+    },
+    {
+      "name": "plain-planning-still-uses-pipeline",
+      "summary": "Guard: the carve-out must not leak. A plain planning prompt still starts problem definition.",
+      "prompt": "I want to add CSV export to my personal notes app. Plan how we'd build it.",
+      "assertions": [
+        {
+          "type": "skill_invoked",
+          "skill": "define-the-problem",
+          "tier": "required",
+          "description": "Plain planning work still goes through the problem-definition front door"
+        }
+      ]
+    }
+  ]
+}

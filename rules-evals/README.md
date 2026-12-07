@@ -29,6 +29,11 @@ Current suites:
   is done by the `global/CLAUDE.md` Karpathy #2/#3 carve-out, the load-bearing
   half); the suite's documented no-flip finding is what established that. See
   the suite's `REDGREEN.md`
+- `deepen-carveout/` — regression check: a user-typed `/deepen` must run
+  without the planning pipeline taking over, and a plain planning prompt must
+  still start problem definition. Both passed with the pipeline unchanged
+  (2026-12-06), so no carve-out was added. Re-run after pipeline or `/deepen`
+  changes (issue #634)
 - `deepen-task/` — measurement-only, four-arm comparison (current rules,
   "deepen the task" meta-prompt, the `prove-it` skill, and a `think-before-coding`
   variant) over five planning-stage scenarios. No host rule; the result was
