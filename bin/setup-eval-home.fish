@@ -69,10 +69,11 @@ end
 # command whose path lands in a denied folder, even one built from a variable.
 # Claude Code also merges Read(...) deny rules into the sandbox's read-deny
 # list (see sandbox.filesystem.denyRead), so a command that gets past the check
-# still can't read the folder. Checked live 2026-12-06 in bypassPermissions
-# mode: a direct ls, a Read, and a variable-built ls were all refused by the
-# permission check. The sandbox layer was confirmed in a normal session, not
-# yet inside an eval session.
+# still can't read the folder. Checked live in eval sessions on 2026-12-06, in
+# bypassPermissions mode: a direct ls, a Read, and a variable-built ls were
+# refused by the permission check, and `find ~/repos/a11y*` ran but the
+# sandbox refused to read inside the denied folder. Folder names under
+# ~/repos/ stay visible, since only the folders' contents are denied.
 set -l repo_real (realpath $repo)
 set -l read_deny
 for dir in $HOME/repos/*/ $HOME/orca/workspaces/*/*/ $HOME/orca/projects/*/
