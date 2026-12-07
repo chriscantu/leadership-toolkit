@@ -217,13 +217,19 @@ describe("setup-eval-home.fish read-deny for other projects", () => {
 // themselves and lets the checkout under test back in.
 describe("setup-eval-home.fish sandbox read-deny for project roots", () => {
   const fs = () => settings().sandbox?.filesystem ?? {};
+  // A worktree's git data lives in its main repository, often under a denied
+  // root; git fails in the checkout without it. A plain clone keeps it inside.
+  const gitData = realpathSync(
+    spawnSync("git", ["-C", REPO, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" }).stdout.trim(),
+  );
+  const checkoutAllows = gitData.startsWith(`${realpathSync(REPO)}/`) ? [realpathSync(REPO)] : [realpathSync(REPO), gitData];
 
-  test("denies each existing root and re-allows the checkout", () => {
+  test("denies each existing root and re-allows the checkout and its git data", () => {
     mkdirSync(join(home, "repos"), { recursive: true });
     mkdirSync(join(home, "orca", "workspaces"), { recursive: true });
     expect(run().exitCode).toBe(0);
     expect(fs().denyRead).toEqual([realpathSync(join(home, "repos")), realpathSync(join(home, "orca", "workspaces"))]);
-    expect(fs().allowRead).toEqual([realpathSync(REPO)]);
+    expect(fs().allowRead).toEqual(checkoutAllows);
   });
 
   test("keeps the production sandbox settings and their existing entries", () => {
@@ -236,7 +242,7 @@ describe("setup-eval-home.fish sandbox read-deny for project roots", () => {
     expect(settings().sandbox.enabled).toBe(true);
     expect(fs().allowWrite).toEqual(["/w"]);
     expect(fs().denyRead).toEqual(["/d", realpathSync(join(home, "repos"))]);
-    expect(fs().allowRead).toEqual(["/a", realpathSync(REPO)]);
+    expect(fs().allowRead).toEqual(["/a", ...checkoutAllows]);
   });
 
   test("re-running adds no duplicates", () => {

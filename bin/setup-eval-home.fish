@@ -87,12 +87,20 @@ set -l deny_json (jq -cn '$ARGS.positional | unique' --args $read_deny); or exit
 # still show every project's name. So the sandbox also denies reading the roots
 # themselves, and allowRead lets this checkout back in. Looking up a path
 # through a denied folder still works (the sandbox allows stat, not listing),
-# so the checkout stays reachable.
+# so the checkout stays reachable. A worktree keeps its git data in its main
+# repository, often under a denied root, so that folder is let back in too;
+# without it, git fails in the checkout.
 set -l root_deny
 for root in $HOME/repos $HOME/orca/workspaces $HOME/orca/projects
     test -d $root; and set -a root_deny (realpath $root)
 end
 set -l roots_json (jq -cn '$ARGS.positional' --args $root_deny); or exit 2
+set -l checkout_allow $repo_real
+set -l git_data (git -C $repo rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+and set git_data (realpath $git_data)
+and not string match -q -- "$repo_real/*" $git_data
+and set -a checkout_allow $git_data
+set -l allow_json (jq -cn '$ARGS.positional' --args $checkout_allow); or exit 2
 
 set -l filter '
   def fix: if (.command // "") | startswith($old)
@@ -112,9 +120,9 @@ set -l filter '
   if ($deny | length) == 0 then . else .permissions.deny |= add_missing($deny) end
   | if ($roots | length) == 0 then . else
       .sandbox.filesystem.denyRead |= add_missing($roots)
-      | .sandbox.filesystem.allowRead |= add_missing([$repo])
+      | .sandbox.filesystem.allowRead |= add_missing($allow)
     end'
-jq --arg old "$prod/hooks/" --arg new "$eval_home/hooks/" --argjson deny "$deny_json" --argjson roots "$roots_json" --arg repo $repo_real $filter $prod/settings.json > $eval_home/settings.json.tmp
+jq --arg old "$prod/hooks/" --arg new "$eval_home/hooks/" --argjson deny "$deny_json" --argjson roots "$roots_json" --argjson allow "$allow_json" $filter $prod/settings.json > $eval_home/settings.json.tmp
 or begin
     rm -f $eval_home/settings.json.tmp
     echo "ERROR: could not derive $eval_home/settings.json" >&2
