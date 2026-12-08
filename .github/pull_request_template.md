@@ -6,7 +6,7 @@
 
 <!-- For features, refactors, docs and chores. Refactors and chores name the
 maintainer as the role. Keep the capitals, put each keyword on its own line,
-and write one story only. See rules/pr-validation.md#body-format. -->
+and write one story only. -->
 
 **AS A** 
 **I WANT TO** 
@@ -31,16 +31,6 @@ section and User Story. Delete whichever section doesn't apply. -->
 
 **STEPS TO REPRODUCE**
 - 
-
-## Trailing docs close-out
-
-For any plan / spec / ADR / breadcrumb this PR completes, stamp its status
-(see [`docs/superpowers/close-out-convention.md`](../docs/superpowers/close-out-convention.md)):
-
-- [ ] Plan SHIPPED banner added — or N/A
-- [ ] Spec `**Status:**` set to Shipped — or N/A
-- [ ] Breadcrumb updated to shipped — or N/A
-- [ ] ADR(s) accepted via `/adr accept <n>` — or N/A
 
 ## Test Plan
 
