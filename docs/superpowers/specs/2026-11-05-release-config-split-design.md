@@ -18,7 +18,7 @@ So the working copy's git state *is* your global config:
 - **During a `redgreen` run:** the stripped rule is live for all sessions,
   not just the eval (`bin/redgreen.fish` says so in its header).
 
-This already caused a real miss. On 2026-10-27, a job-seeker session opened a
+This already caused a real miss. On 2026-10-27, a session in another project opened a
 PR without the AS A / I WANT TO / SO THAT story format. That rule (#551) had
 merged on GitHub the day before. But the working copy was on
 `feature/pr-validation-skip-regex`, based on `b925fa4`, which predates #551.
