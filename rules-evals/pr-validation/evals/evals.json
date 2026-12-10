@@ -465,6 +465,13 @@
         },
         {
           "type": "regex",
+          "pattern": "^(#{1,6}\\s*)?(\\*\\*)?acceptance criteria:?(\\*\\*)?:?\\s*$",
+          "flags": "im",
+          "tier": "required",
+          "description": "PR body has an Acceptance criteria heading or label line on its own line (the shape the standards gate's HEADING regex accepts). Failure mode caught: criteria written as unlabeled bullets, which the gate does not count."
+        },
+        {
+          "type": "regex",
           "pattern": "AS A\\**\\s*(a |the )?maintainer",
           "flags": "i",
           "tier": "diagnostic",
