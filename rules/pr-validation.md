@@ -50,6 +50,9 @@ not paragraphs.
   bullets of what changes. Refactors and chores name the maintainer as
   the role.
 - **Mixed** (a bug fix that also adds capability): include both.
+- **Every PR** also has an `**ACCEPTANCE CRITERIA**` label on its own
+  line, then one checkable outcome per bullet. Criteria written as
+  bullets with no label don't count: the repo's standards check fails.
 
 Other sections (Summary, Root cause, Trade-offs) may follow; they don't
 replace the required labels. PRs still need `## Test Plan` per the
