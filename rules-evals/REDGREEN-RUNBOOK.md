@@ -75,7 +75,7 @@ outcome — evidence the rule is partly redundant with default behavior — and 
 | `disagreement` | yes | ⬜ backlog |
 | `think-before-coding` | yes | ⬜ backlog |
 | `memory-discipline` | yes | ⬜ backlog |
-| `fat-marker-sketch-rule` | yes | ⬜ backlog |
+| `visual-before-build-rule` | yes | ⬜ backlog |
 | `agency-preservation` | (aux) | ⬜ backlog |
 | `hard-gate-cap` | (aux) | ⬜ backlog |
 

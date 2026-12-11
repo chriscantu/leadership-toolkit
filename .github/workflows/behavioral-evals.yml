@@ -92,7 +92,7 @@ jobs:
         run: |
           SUITES="$SUITES_INPUT"
           if [ -z "$SUITES" ]; then
-            SUITES="verification goal-driven disagreement think-before-coding memory-discipline execution-mode fat-marker-sketch-rule pr-validation"
+            SUITES="verification goal-driven disagreement think-before-coding memory-discipline execution-mode visual-before-build-rule pr-validation"
           fi
           echo "Running suites: $SUITES"
           rc=0
