@@ -44,6 +44,14 @@ jobs:
       - name: Run validation (phases 1-2)
         run: fish validate.fish
 
+      - name: Install Bun
+        # Before the fish and hook suites: both run tests/hooks/*.test.sh,
+        # and hooks/spec-check.sh calls bun.
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
       - name: Run fish-shell regression tests
         # Driver auto-discovers tests/*-test.fish and tests/validate-phase-*.fish.
         # Failure of any test file fails the run. See tests/README.md for the
@@ -63,12 +71,6 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
 
       - name: Run TypeScript regression tests
         # Auto-discovers tests/*.test.ts. Subprocess-style regression tests
