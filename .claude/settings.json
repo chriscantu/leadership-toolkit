@@ -3,7 +3,6 @@
     "allow": [
       "Skill(update-config)",
       "Skill(update-config:*)",
-      "Edit(~/.claude/skills/fat-marker-sketch/**)",
       "Skill(commit-commands:commit-push-pr)",
       "Skill(commit-commands:commit-push-pr:*)",
       "Bash(bunx slidev:*)",
