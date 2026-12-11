@@ -359,7 +359,7 @@ fail on correct behavior.
 
 ## Pilot scope
 
-Pilot skills: `define-the-problem`, `systems-analysis`, `fat-marker-sketch`. Migrated
+Pilot skills: `define-the-problem`, `systems-analysis`, and the since-removed sketch skill. Migrated
 prompts and behavioral signals from each skill's `tests.md` and from
 `tests/scenarios/{planning-pipeline,systems-analysis}.md` (problem-definition and
 systems-analysis portions). Verification scenarios remain in `tests/scenarios/` for
@@ -387,8 +387,6 @@ Current suites:
   for [`skills/architecture-overview/SKILL.md`](../skills/architecture-overview/SKILL.md)
 - `define-the-problem/` — covers the mandatory-front-door contract + pressure-framing
   floor probe for [`skills/define-the-problem/SKILL.md`](../skills/define-the-problem/SKILL.md)
-- `fat-marker-sketch/` — covers the visual-sketch-before-detailed-design HARD-GATE
-  for [`skills/fat-marker-sketch/SKILL.md`](../skills/fat-marker-sketch/SKILL.md)
 - `glossary/` — covers the canonical-terminology write-only format-owner contract
   for [`skills/glossary/SKILL.md`](../skills/glossary/SKILL.md)
 - `sdr/` — covers the four-template routing + DTP-gate contract for

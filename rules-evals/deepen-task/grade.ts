@@ -111,7 +111,8 @@ export function finalTurnText(transcript: string): string {
 export const NO_SPEC = "(no spec produced)";
 
 // Hyphenated skill names never occur as ordinary English, so any mention is a marker.
-const HYPHENATED_SKILLS = "grill-me|grill-with-docs|to-spec|define-the-problem|systems-analysis|fat-marker-sketch";
+// fat-marker-sketch stays after its replacement so transcripts recorded before it still blind.
+const HYPHENATED_SKILLS = "grill-me|grill-with-docs|to-spec|define-the-problem|systems-analysis|fat-marker-sketch|visual-before-build";
 // One-word skill names are also ordinary words ("deepen the analysis"), so only command or
 // skill forms count: /deepen, `deepen`, superpowers:brainstorming, "deepen skill".
 const WORD_SKILLS = "deepen|grilling|brainstorming";
@@ -120,7 +121,7 @@ const WORD_SKILLS = "deepen|grilling|brainstorming";
  * Text that identifies an arm, replaced by `[removed]` in blind packets. Banner
  * patterns drop the whole line (the planning pipeline's stage and checkpoint
  * banners, its fast-track line); the rest replace a mention. Per arm:
- * P: skill names (define-the-problem, systems-analysis, fat-marker-sketch, brainstorming),
+ * P: skill names (define-the-problem, systems-analysis, visual-before-build, fat-marker-sketch, brainstorming),
  *    "fat marker sketch", "DTP", the stage names, and docs/superpowers/ paths (R21).
  * D: /deepen in its command or skill forms.
  * G: grill-me, grilling, to-spec, the .scratch/ tracker, and its docs/agents/issue-tracker.md setup.

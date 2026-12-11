@@ -47,8 +47,8 @@ export const BAKEOFF_ARMS = ["p", "d", "g", "n"] as const;
 export type BakeoffArm = (typeof BAKEOFF_ARMS)[number];
 export interface BakeoffPlan { suite: string; links: Link[]; env: Record<string, string> }
 
-const PIPELINE_RULES = ["planning-pipeline", "pressure-framing-floor", "skip-contract", "fat-marker-sketch"];
-const PIPELINE_SKILLS = ["define-the-problem", "systems-analysis", "fat-marker-sketch"];
+const PIPELINE_RULES = ["planning-pipeline", "pressure-framing-floor", "skip-contract", "visual-before-build"];
+const PIPELINE_SKILLS = ["define-the-problem", "systems-analysis"];
 
 export function bakeoffPlan(arm: BakeoffArm, evalHome: string, repo: string): BakeoffPlan {
   const suite = `deepen-bakeoff-${arm}`;
