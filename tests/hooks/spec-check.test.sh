@@ -7,6 +7,13 @@ set -u
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HOOK="$REPO_ROOT/hooks/spec-check.sh"
 
+# The hook calls bun. Without it every case below would fail as "degraded",
+# which hides the real cause, so say it once and stop.
+if ! command -v bun >/dev/null 2>&1; then
+  echo "FAIL: bun is not on PATH; tests/hooks/spec-check.test.sh needs it"
+  exit 1
+fi
+
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/hooktest.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 export SPEC_CHECK_LOG_DIR="$TMP/logs"
