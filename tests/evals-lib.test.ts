@@ -1133,10 +1133,10 @@ describe("evaluateChain()", () => {
   });
 
   test("skill_invoked_in_turn — fails when the skill did not fire in that turn", () => {
-    const a = v({ type: "skill_invoked_in_turn", turn: 2, skill: "systems-analysis", description: "d" });
+    const a = v({ type: "skill_invoked_in_turn", turn: 2, skill: "glossary", description: "d" });
     const r = evaluateChain(a, chainOf(["define-the-problem", "systems-analysis"]));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.detail).toMatch(/turn 2|systems-analysis/);
+    if (!r.ok) expect(r.detail).toMatch(/turn 2|glossary/);
   });
 
   test("skill_invoked_in_turn — turn index beyond chain length reports distinct error", () => {

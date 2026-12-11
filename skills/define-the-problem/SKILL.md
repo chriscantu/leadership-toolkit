@@ -18,7 +18,7 @@ a problem that a specific person has, with evidence that it's real.
 This skill is the front door to the planning pipeline:
 
 ```
-define-the-problem → systems-analysis → superpowers:brainstorming → fat-marker-sketch → detailed design → implementation
+define-the-problem → systems-analysis → superpowers:brainstorming → diagram or mockup → detailed design → implementation
 ```
 
 **Announce at start:** "I'm using the define-the-problem skill to make sure we have
@@ -216,7 +216,7 @@ Step 5.
 - **Propose solutions** — that is brainstorming's job, after systems analysis
 - **Map dependencies or second-order effects** — that is systems-analysis's job
 - **Decompose into sub-problems** — brainstorming handles scope
-- **Write a design spec** — brainstorming → fat-marker-sketch → detailed design handles that
+- **Write a design spec** — brainstorming → diagram or mockup → detailed design handles that
 - **Save lightweight-pass output to disk** — it lives in conversation context;
   only the [Deeper Investigation flow](references/deeper-investigation.md) produces a file.
 

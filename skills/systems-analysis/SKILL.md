@@ -16,7 +16,7 @@ modes, and organizational impact. This is the bridge between understanding the p
 and designing a solution.
 
 ```
-define-the-problem → **systems-analysis** → brainstorming → fat-marker-sketch → detailed design → implementation
+define-the-problem → **systems-analysis** → brainstorming → diagram or mockup → detailed design → implementation
 ```
 
 **Announce at start:** "I'm using the systems-analysis skill to map dependencies,
