@@ -73,12 +73,12 @@ describe("validate.fish Phase 1k (anchor-link target resolution)", () => {
     const fixture = makeFixture();
     seedTargets(fixture);
     writeFileSync(
-      join(fixture, "rules", "fat-marker-sketch.md"),
+      join(fixture, "rules", "visual-before-build.md"),
       "Floor: [link](planning.md#emergancy-bypass-sentinel).\n",
     );
     const out = runPhase(fixture, "1k").block;
     expect(out).toContain(
-      "rules/fat-marker-sketch.md links planning.md#emergancy-bypass-sentinel → DEAD ANCHOR",
+      "rules/visual-before-build.md links planning.md#emergancy-bypass-sentinel → DEAD ANCHOR",
     );
   });
 

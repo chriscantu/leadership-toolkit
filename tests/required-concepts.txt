@@ -14,7 +14,7 @@
 invoke.*define-the-problem | Pipeline must reference /define-the-problem
 invoke.*systems-analysis | Pipeline must reference /systems-analysis
 invoke.*brainstorming | Pipeline must reference brainstorming
-invoke.*fat-marker-sketch | Pipeline must reference /fat-marker-sketch
+visual-before-build | Pipeline must reference the visual-before-build gate
 
 # Behavioral requirements
 behavioral.*emotional|emotional.*behavioral | Must probe behavioral/emotional dimensions beyond functional pain

@@ -34,7 +34,7 @@ const makeFixture = useFixtures("validate-phase-1l-");
 const seedFullRegistry = (fixture: string): void => {
   const rules = join(fixture, "rules");
   writeFileSync(
-    join(rules, "fat-marker-sketch.md"),
+    join(rules, "visual-before-build.md"),
     "Floor: pressure-framing-floor.md#pressure-framing-floor skip-contract.md#emission-contract pressure-framing-floor.md#emergency-bypass-sentinel skip-contract.md#override-skip-contract\n",
   );
   writeFileSync(
@@ -76,7 +76,7 @@ describe("validate.fish Phase 1l (delegate-link presence)", () => {
   test.each([
     {
       trioFile: "pressure-framing-floor.md",
-      dependent: "fat-marker-sketch.md",
+      dependent: "visual-before-build.md",
       dropLink: "pressure-framing-floor.md#pressure-framing-floor",
       keepBody:
         "Only: skip-contract.md#emission-contract pressure-framing-floor.md#emergency-bypass-sentinel\n",
@@ -130,10 +130,10 @@ describe("validate.fish Phase 1l (delegate-link presence)", () => {
   test("C: missing dependent rule file → Phase 1l fails loudly", () => {
     const fixture = makeFixture();
     seedFullRegistry(fixture);
-    unlinkSync(join(fixture, "rules", "fat-marker-sketch.md"));
+    unlinkSync(join(fixture, "rules", "visual-before-build.md"));
     const out = runPhase(fixture, "1l").block;
     expect(out).toContain(
-      "delegate-registry rule missing: rules/fat-marker-sketch.md",
+      "delegate-registry rule missing: rules/visual-before-build.md",
     );
   });
 
@@ -179,7 +179,7 @@ describe("validate.fish Phase 1l (delegate-link presence)", () => {
     () => {
       const fixture = makeFixture();
       seedFullRegistry(fixture);
-      chmodSync(join(fixture, "rules", "fat-marker-sketch.md"), 0o000);
+      chmodSync(join(fixture, "rules", "visual-before-build.md"), 0o000);
       const out = runPhase(fixture, "1l").block;
       expect(out).toContain("grep returned error status");
     },

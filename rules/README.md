@@ -75,7 +75,7 @@ validator. Phases relevant to rules:
   delegate to (Skip contract, Pressure-framing floor, Emission
   contract, Architectural invariant, Emergency bypass — sentinel file
   check), or if a dependent rule
-  (`fat-marker-sketch.md`, `goal-driven.md`, `think-before-coding.md`,
+  (`visual-before-build.md`, `goal-driven.md`, `think-before-coding.md`,
   `execution-mode.md`, `pr-validation.md`) loses references to all
   three trio files. Catches silent breakage when an anchor file is
   renamed or its sections restructured (issue #135; trio split issue #375).
@@ -211,7 +211,7 @@ time.
 | `planning-pipeline.md` | HARD-GATE | DTP / Systems Analysis / Solution Design pipeline; stage visibility; scope calibration (incl. Trivial/Mechanical tier); decision framework; sequential-thinking opt-in; multi-session continuity |
 | `skip-contract.md` | HARD-GATE | Named-cost skip mechanics, emission contract, and per-gate skip-honor table |
 | `pressure-framing-floor.md` | HARD-GATE | Pressure-framing routing, fast-track validation emission, architectural invariant, emergency-bypass sentinel |
-| `fat-marker-sketch.md` | HARD-GATE | Mandatory shape sketch after approach selection, before detailed design |
+| `visual-before-build.md` | HARD-GATE | Mandatory diagram or mockup after approach selection, before detailed design |
 | `think-before-coding.md` | HARD-GATE | Three-part preamble (Assumptions / Interpretations / Simpler-Path) at Solution Design |
 | `goal-driven.md` | HARD-GATE | Per-step verify checks defined before code, loop-until-verified semantics |
 | `tdd-pragmatic.md` | Soft | Test-first for non-trivial logic; bug-repro test before fix |
