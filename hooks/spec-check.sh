@@ -40,10 +40,11 @@ path=$(hook_input_field '.tool_input.file_path')
 [[ -z "$path" ]] && exit 0
 
 if ! require_cmd bun; then
-  # Without bun the TypeScript file filter can't run. Warn only for names that
-  # look like specs, or every Write of any file would carry this warning.
+  # Without bun the TypeScript file filter can't run. Warn only for spec paths,
+  # or every Write of any file would carry this warning. Keep in step with
+  # classifySpec in lib/spec-check.ts; tests/hooks/spec-check.test.sh pins both.
   case "$path" in
-    */SPEC.md | SPEC.md | *-design.md) ;;
+    */SPEC.md | SPEC.md | */docs/superpowers/specs/*-design.md | docs/superpowers/specs/*-design.md) ;;
     *) exit 0 ;;
   esac
   warn_degraded spec-check "bun not on PATH; spec not checked"

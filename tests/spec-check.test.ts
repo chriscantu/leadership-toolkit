@@ -40,6 +40,8 @@ describe("classifySpec", () => {
 describe("hasAnchor", () => {
   const anchored = [
     "`bun test -t R1`",
+    "`gh pr checks 5` is green",
+    "`lib/foo` is gone",
     "≥ 1 row",
     "at least 2 of 3 runs",
     "exits 0",
@@ -52,7 +54,14 @@ describe("hasAnchor", () => {
   for (const text of anchored) {
     test(`anchored: ${text}`, () => expect(hasAnchor(text)).toBe(true));
   }
-  const vague = ["verify it works", "looks good", "fast enough", "Produces analysis with too-wide flags"];
+  const vague = [
+    "verify it works",
+    "looks good",
+    "fast enough",
+    "Produces analysis with too-wide flags",
+    "`verify it works`",
+    "The `hook` works well",
+  ];
   for (const text of vague) {
     test(`vague: ${text}`, () => expect(hasAnchor(text)).toBe(false));
   }
@@ -170,6 +179,21 @@ describe("design", () => {
     expect(checkSpec(designLf.replaceAll("\n", "\r\n"), "design", "x-design.md")).toEqual(
       checkSpec(designLf, "design", "x-design.md"),
     );
+  });
+
+  test("a criteria word in the H1 title does not make the whole document the criteria section", () => {
+    const text = [
+      "# Verification pipeline — Design",
+      "",
+      "## Why",
+      "",
+      "- because reasons",
+      "",
+      "## Acceptance criteria",
+      "",
+      "- `bun test` exits 0",
+    ].join("\n");
+    expect(codesAndIds(text, "design")).toEqual([]);
   });
 
   test("a criteria heading inside a code fence is ignored", () => {

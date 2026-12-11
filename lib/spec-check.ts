@@ -23,7 +23,14 @@ export interface SpecReport {
 
 /** One goal needs at least one of these. Names feed the no-anchor message. */
 export const ANCHOR_PATTERNS: readonly { name: string; pattern: RegExp }[] = [
-  { name: "command", pattern: /`[^`\s][^`]*`/ },
+  // A backticked span counts only if it looks like a command or a path:
+  // a known program first, a flag, a slash, or a dotted name. Any backticked
+  // word would let `verify it works` pass.
+  {
+    name: "command",
+    pattern:
+      /`(?:(?:bun|bunx|npm|npx|pnpm|yarn|node|deno|git|gh|curl|jq|grep|rg|sed|awk|fish|bash|sh|zsh|make|pytest|python3?|cargo|go|swift|xcodebuild|shellcheck|tsc|test|ls|cat|wc|diff|cmp|find|docker)\b[^`]*|[^`]*(?:\s--?\w|\/|\w\.\w)[^`]*)`/,
+  },
   {
     name: "number",
     pattern:
@@ -135,7 +142,9 @@ function checkDeepen(lines: string[], label: string): SpecReport {
 
 function checkDesign(lines: string[], label: string): SpecReport {
   const headings = findHeadings(lines);
-  const criteria = headings.find((h) => CRITERIA_HEADING.test(h.text));
+  // The H1 is the document title. Its section is the whole file, so a title
+  // like "Verification pipeline" must not count as the criteria heading.
+  const criteria = headings.find((h) => h.level > 1 && CRITERIA_HEADING.test(h.text));
   if (!criteria) {
     const message = `${label}: no criteria section (a heading with success, acceptance, criteria, verification, done when, or how we'll know).`;
     return { skippedReason: null, gaps: [{ code: "no-criteria", goalId: null, message }] };

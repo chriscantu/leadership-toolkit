@@ -101,6 +101,12 @@ assert_contains "context says it did not run" "spec-check did not run: bun not f
 assert_eq "logs verdict degraded" degraded "$(last_field verdict)"
 OUT=$(event Write "$TMP/src/foo.ts" | PATH="$NOBUN" "$(command -v bash)" "$HOOK" 2>/dev/null)
 assert_eq "non-spec file stays silent without bun" "" "$OUT"
+# The bash fallback filter must match bin/spec-check.ts's classifySpec on the
+# same paths: a -design.md outside docs/superpowers/specs is not a spec.
+OUT=$(event Write "$TMP/notes-design.md" | PATH="$NOBUN" "$(command -v bash)" "$HOOK" 2>/dev/null)
+assert_eq "stray -design.md stays silent without bun" "" "$OUT"
+OUT=$(event Write "$TMP/docs/superpowers/specs/x-design.md" | PATH="$NOBUN" "$(command -v bash)" "$HOOK" 2>/dev/null)
+assert_contains "design spec warns without bun" "spec-check did not run: bun not found" "$(context)"
 
 echo "── kill switch (AC7) ──"
 reset_log
