@@ -109,6 +109,8 @@ The eval folder needs its own login once. If the installer warns about it, run `
 
 A plugin can't ship deny rules or sandbox settings, so they come from this script, not the plugin. If a command you need fails in the sandbox, add its path under `sandbox.filesystem.allowWrite` or its name under `sandbox.excludedCommands`.
 
+**Optional — spec goal check.** A spec is only useful if you can tell when it's done. [`hooks/spec-check.sh`](hooks/spec-check.sh) runs after Claude writes a `SPEC.md` or a `docs/superpowers/specs/*-design.md` file. It warns Claude about any goal that is missing or has nothing concrete to check against: no command, number, status code, or file. It only warns and never blocks. Run `fish bin/setup-spec-check.fish` once to turn it on. To check specs yourself, in any repo, run `bun ~/.claude-config-release/bin/spec-check.ts <file-or-folder>`. It exits 1 if it finds gaps. To turn the hook off, create an empty file at `~/.claude/DISABLE_SPEC_CHECK`. The check looks at shape, not meaning: `/deepen review` is still what runs each check.
+
 **What you get:** everything in the plugin path PLUS `rules/` (HARD-GATE pre-load enforcement), `validate.fish` (structural + concept validation across rules, skills, agents, hooks, evals), `rules-evals/` (discriminating-signal eval suites), `bin/` tooling, and the ADR/SDR governance docs.
 
 ### Trade-off
