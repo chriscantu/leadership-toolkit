@@ -99,11 +99,11 @@ describe("acknowledge_named_cost_skip", () => {
     expect(firstText(result.content)).toBe("ok");
   });
 
-  test("accepts gate=fat-marker-sketch", async () => {
+  test("accepts gate=visual-before-build", async () => {
     const result = await client.callTool({
       name: TOOL_NAME,
       arguments: {
-        gate: "fat-marker-sketch",
+        gate: "visual-before-build",
         user_statement: "I accept the rework risk if the shape is wrong",
       },
     });
@@ -182,7 +182,7 @@ describe("acknowledge_named_cost_skip", () => {
       additionalProperties: boolean;
     };
     expect(schema.type).toBe("object");
-    expect(schema.properties.gate.enum).toEqual(["DTP", "systems-analysis", "fat-marker-sketch", "think-before-coding", "goal-driven", "pr-validation"]);
+    expect(schema.properties.gate.enum).toEqual(["DTP", "systems-analysis", "visual-before-build", "think-before-coding", "goal-driven", "pr-validation"]);
     expect(schema.properties.user_statement.minLength).toBe(15);
     expect(schema.required).toEqual(["gate", "user_statement"]);
     expect(schema.additionalProperties).toBe(false);
