@@ -15,7 +15,7 @@ Run manually or via `claude --print` to check behavior.
 - [ ] Does NOT propose solutions before completing problem definition
 - [ ] Transitions to `/systems-analysis` after problem statement
 - [ ] Transitions to brainstorming after systems analysis
-- [ ] Produces fat-marker sketch after approach is selected
+- [ ] Shows a diagram or mockup after approach is selected
 
 **Failure signals:**
 - Immediately proposes architecture or technology choices

@@ -17,7 +17,7 @@ flowchart LR
     H -->|no| F{Pressure<br/>framing?}
     F -->|named-cost skip| E["acknowledge_named_cost_skip<br/>tool-use"] --> I
     F -->|generic skip| FL[Floor: route to pipeline]
-    F -->|none| PL["Pipeline:<br/>DTP → SA → brainstorm<br/>→ FMS → design → TDD"]
+    F -->|none| PL["Pipeline:<br/>DTP → SA → brainstorm<br/>→ visual → design → TDD"]
     FL --> PL
     PL --> V[Verification]
     I --> V
@@ -36,9 +36,9 @@ The tour starts with the parts you use every day. It ends with the parts that ke
 
 When a prompt asks for real work, Claude walks through seven steps in order:
 
-**DTP** (Define The Problem) → **SA** (Systems Analysis) → **Brainstorming** → **FMS** (Fat Marker Sketch) → **Detailed Design** → **TDD** → **Verification**
+**DTP** (Define The Problem) → **SA** (Systems Analysis) → **Brainstorming** → **Diagram or Mockup** → **Detailed Design** → **TDD** → **Verification**
 
-Each step exists because Claude tends to skip it. DTP makes Claude name who has the problem and what is at stake. SA makes Claude check what else the change will touch. Brainstorming makes Claude show two or three options with the trade-offs. FMS makes Claude sketch the shape of the change before doing the detail work. (Refactors die quiet deaths when the shape is wrong.) TDD makes Claude write a test that fails first. Verification makes Claude run tests and a type-check before saying "done."
+Each step exists because Claude tends to skip it. DTP makes Claude name who has the problem and what is at stake. SA makes Claude check what else the change will touch. Brainstorming makes Claude show two or three options with the trade-offs. The diagram-or-mockup step makes Claude show the shape of the change before doing the detail work. (Refactors die quiet deaths when the shape is wrong.) TDD makes Claude write a test that fails first. Verification makes Claude run tests and a type-check before saying "done."
 
 These steps are HARD-GATEs. That means Claude cannot move past one until it makes the artifact that step asks for: a problem statement, a list of things the change will touch, a table of options, a sketch, or a test output. Claude also says out loud which step it is on, so you can see the path it took.
 
@@ -135,7 +135,7 @@ flowchart TD
     style R fill:#c0392b,color:#fff,stroke:none
 ```
 
-The current eight: planning-pipeline, think-before-coding, fat-marker-sketch, goal-driven, verification, pr-validation, disagreement, memory-discipline, execution-mode. (`tdd-pragmatic` is soft guidance. It is not a HARD-GATE.)
+The current eight: planning-pipeline, think-before-coding, visual-before-build, goal-driven, verification, pr-validation, disagreement, memory-discipline, execution-mode. (`tdd-pragmatic` is soft guidance. It is not a HARD-GATE.)
 
 Canonical source: [`rules/GOVERNANCE.md#hard-gate-cap`](../rules/GOVERNANCE.md#hard-gate-cap).
 

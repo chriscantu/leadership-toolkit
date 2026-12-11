@@ -46,7 +46,7 @@ ceiling. Note: the planning-pipeline / skip-contract /
 pressure-framing-floor trio is **one concern** (the planning pipeline +
 floor mechanics) implemented across three files for cognitive-load
 hygiene per issue #375. Counting concerns rather than files, the live
-set is: planning trio, fat-marker-sketch, think-before-coding,
+set is: planning trio, visual-before-build, think-before-coding,
 goal-driven, execution-mode, pr-validation, disagreement,
 memory-discipline = 8.
 
@@ -155,7 +155,7 @@ Discriminating-signal claims below reference evals under `rules-evals/<name>/eva
 | Candidate pair | Overlap surface | Verdict |
 |---|---|---|
 | `think-before-coding` <-> `goal-driven` | Both fire at the Solution Design -> Implementation seam; both prescribe pre-code structure | **Keep separate.** TBC governs *what to surface* (assumptions/interpretations/simpler-path) at design; goal-driven governs *what success looks like* (verify criteria, loop semantics) at implementation. Distinct discriminating signals: TBC RED on missing preamble; goal-driven RED on missing verify check. Merging collapses two channels. (evals: `rules-evals/think-before-coding/`, `rules-evals/goal-driven/`) |
-| `planning-pipeline` + floor trio <-> `fat-marker-sketch` | FMS sits inside the planning pipeline between approach-selection and detailed-design | **Keep separate but watch.** FMS is a *gate within* planning, not a parallel gate. Per the per-gate-boundary discrimination rule (see condition 2 above) and a four-cell inverse-RED audit, FMS per-gate blocks failed discrimination at their own boundary. FMS retained as a discrete file for substrate cost (its sketch artifact is a distinct deliverable), but flagged for re-evaluation if a discriminating signal at the FMS boundary cannot be authored. (evals: `skills/fat-marker-sketch/evals/`, `skills/{define-the-problem,systems-analysis,sdr}/evals/` — no `rules-evals/` home yet for FMS or planning rule) |
+| `planning-pipeline` + floor trio <-> `visual-before-build` | The visual gate sits inside the planning pipeline between approach-selection and detailed-design | **Keep separate but watch.** The visual gate is a *gate within* planning, not a parallel gate. Per the per-gate-boundary discrimination rule (see condition 2 above) and a four-cell inverse-RED audit, its per-gate blocks failed discrimination at their own boundary. Retained as a discrete file for substrate cost (its diagram or mockup is a distinct deliverable), but flagged for re-evaluation if a discriminating signal at its boundary cannot be authored. (evals: `rules-evals/visual-before-build-rule/`, `skills/{define-the-problem,systems-analysis,sdr}/evals/`) |
 | `disagreement` <-> `memory-discipline` | Both handle anti-sycophancy / pressure framing; both yield to "new evidence" semantics | **Keep separate.** Disagreement governs *live pushback in-turn*; memory-discipline governs *stored auto-memory defaults across turns*. Different trigger surfaces, different escape clauses (evidence vs. surfaced trade-off). Discriminating signals differ: disagreement RED on capitulation-without-evidence; memory-discipline RED on uncited stored-claim execution. (evals: `rules-evals/disagreement/`, `rules-evals/memory-discipline/`) |
 
 No merges proposed. Audit conclusion: the 8 are individually discriminable;

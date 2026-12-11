@@ -59,7 +59,7 @@ disable-model-invocation: true
 ---
 ```
 
-Skip this on pipeline-mandatory skills (`define-the-problem`, `systems-analysis`, `fat-marker-sketch`) and on skills where auto-trigger value outweighs false-positive cost (`adr`, `sdr`, `tech-radar`).
+Skip this on pipeline-mandatory skills (`define-the-problem`, `systems-analysis`) and on skills where auto-trigger value outweighs false-positive cost (`adr`, `sdr`, `tech-radar`).
 
 ### Cross-bundle references
 

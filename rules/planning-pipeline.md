@@ -35,8 +35,8 @@ or tooling before completing the pipeline.
    surface concrete concerns. A bare "skip" without naming the cost is not
    an override. Floor inherits from step 1.
 3. Solution Design — invoke `superpowers:brainstorming` (opt-in: Sequential Thinking available if not converging)
-4. Fat Marker Sketch — invoke `/fat-marker-sketch` (after approach selected).
-   See `rules/fat-marker-sketch.md` for the sketch HARD-GATE; floor/skip
+4. Diagram or Mockup — show one after the approach is selected.
+   See `rules/visual-before-build.md` for the HARD-GATE; floor/skip
    mechanics inherit from step 1 (canonical homes:
    [`skip-contract.md`](skip-contract.md),
    [`pressure-framing-floor.md`](pressure-framing-floor.md)).
@@ -73,7 +73,7 @@ user may not have considered.
 Scale the depth of each stage to match the scope. This table sets the **minimum**
 depth — go deeper if the problem warrants it.
 
-| Scope               | Problem Def        | Systems Analysis        | Sketch         |
+| Scope               | Problem Def        | Systems Analysis        | Visual         |
 |---------------------|--------------------|-------------------------|----------------|
 | Trivial / Mechanical| Skip               | 60s surface scan only   | Skip           |
 | Prototype / POC     | 2-3 sentences      | 1 sentence each dim.    | Napkin-level   |
@@ -94,7 +94,7 @@ Tier behavior (HARD):
 - DTP: skip (route directly to implementation, like bug fixes)
 - Systems Analysis: 60s surface-area scan only — NO Condensed Pass
 - Brainstorming: skip (single obvious approach criterion eliminates the trade-off matrix step)
-- Fat Marker Sketch: skip (no shape question to validate)
+- Diagram or mockup: skip (no shape question to validate)
 - Execution mode: prefer [single-implementer + single final review](execution-mode.md#single-implementer-mode)
 - [`goal-driven.md` verify checks per step](goal-driven.md#verify-checks) and `verification.md` end-of-work gate STILL apply
 

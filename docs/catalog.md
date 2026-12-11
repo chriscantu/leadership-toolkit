@@ -10,7 +10,7 @@ These pieces compose into a deliberate design pipeline:
 flowchart LR
     A["/define-the-problem"] --> B["/systems-analysis"]
     B --> C["brainstorming"]
-    C --> D["/fat-marker-sketch"]
+    C --> D["diagram or mockup"]
     D --> E["detailed design"]
     E --> F["TDD implementation"]
     F --> G["verification"]
@@ -32,9 +32,9 @@ The reasoning gates. Each is a HARD-GATE — Claude can't bypass without a named
 
 | Rule | What it enforces |
 |------|-----------------|
-| **planning** | Mandatory pipeline: problem definition → systems analysis → brainstorming → fat-marker sketch → detailed design. Pressure-framing floor blocks premature skips. Announces stage transitions. |
+| **planning** | Mandatory pipeline: problem definition → systems analysis → brainstorming → diagram or mockup → detailed design. Pressure-framing floor blocks premature skips. Announces stage transitions. |
 | **think-before-coding** | Three-part preamble before any recommendation: Assumptions, Interpretations, Simpler-Path Challenge. Forces trade-off surfacing instead of silent picks. |
-| **fat-marker-sketch** | After approach selection, Claude produces a structural visual sketch before detailed design. Forces shape conversation before pixel detail. |
+| **visual-before-build** | After approach selection, Claude shows a diagram or mockup before detailed design, so you confirm the shape before the detail. |
 | **goal-driven** | Every implementation step needs an explicit verify check defined up front. Loop until each check passes — no "should work." |
 | **verification** | End-of-work gate: tests run, type-check runs. No claims of completion without proof. |
 | **pr-validation** | Declaring a PR ready, or invoking any draft-promoting action (`gh pr ready`, `gh pr merge`, label changes), triggers mandatory test-plan execution. Mechanical zero-functional-change carve-out via `git diff --stat` quoting. |
@@ -61,7 +61,6 @@ Precedence on conflict: User instructions > `rules/*.md` HARD-GATEs > Karpathy C
 |-------|---------|
 | `/define-the-problem` | Front door of the pipeline. Forces every feature to start with a clear user problem — not a solution. |
 | `/systems-analysis` | Maps dependencies, second-order effects, failure modes, org impact. Bridge between problem and design. |
-| `/fat-marker-sketch` | Crude structural sketch before detailed design. Auto-invoked by planning rule; callable directly. |
 | `/adr` · `/sdr` · `/tech-radar` · `/tenet-exception` | Structured records: architectural decisions, system designs, tech-adoption entries (Assess → Trial → Adopt → Hold), and tenet-deviation justifications. |
 | `/cross-project` | How a change in this repo affects other local repos. Scans `~/repos/` for dependents. |
 | `/improve-codebase-architecture` | Surface deepening opportunities — shallow→deep modules via shared vocabulary (module / interface / depth / seam / adapter) and deletion-test discipline. |

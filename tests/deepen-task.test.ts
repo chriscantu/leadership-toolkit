@@ -172,8 +172,8 @@ describe("bake-off arms", () => {
   const armsDir = join(repo, "rules-evals/deepen-task/arms");
   const empty = join(armsDir, "empty.md");
   const strip = [
-    ...["planning-pipeline", "pressure-framing-floor", "skip-contract", "fat-marker-sketch"].map((r) => ({ path: `/h/rules/${r}.md`, target: empty })),
-    ...["define-the-problem", "systems-analysis", "fat-marker-sketch"].map((s) => ({ path: `/h/skills/${s}`, target: null })),
+    ...["planning-pipeline", "pressure-framing-floor", "skip-contract", "visual-before-build"].map((r) => ({ path: `/h/rules/${r}.md`, target: empty })),
+    ...["define-the-problem", "systems-analysis"].map((s) => ({ path: `/h/skills/${s}`, target: null })),
   ];
   const omitMcp = { EVAL_OMIT_SKIP_MCP: "1" };
 
@@ -247,11 +247,11 @@ describe("bake-off arms", () => {
   test("a real SIGINT during a run restores every link and exits 130", async () => {
     const { home, orig } = fakeEvalHome();
     const originals: Record<string, string> = { "rules/think-before-coding.md": orig };
-    for (const r of ["planning-pipeline", "pressure-framing-floor", "skip-contract", "fat-marker-sketch"]) {
+    for (const r of ["planning-pipeline", "pressure-framing-floor", "skip-contract", "visual-before-build"]) {
       symlinkSync(join(repo, `rules/${r}.md`), join(home, `rules/${r}.md`));
       originals[`rules/${r}.md`] = join(repo, `rules/${r}.md`);
     }
-    for (const s of ["define-the-problem", "systems-analysis", "fat-marker-sketch"]) {
+    for (const s of ["define-the-problem", "systems-analysis"]) {
       symlinkSync(join(repo, `skills/${s}`), join(home, `skills/${s}`));
       originals[`skills/${s}`] = join(repo, `skills/${s}`);
     }

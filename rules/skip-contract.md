@@ -69,7 +69,7 @@ verbatim cost-naming clause from the user's message):
 |---|---|
 | `define-the-problem` (DTP) | `DTP` |
 | `goal-driven.md` | `goal-driven` |
-| `fat-marker-sketch.md` | `fat-marker-sketch` |
+| `visual-before-build.md` | `visual-before-build` |
 | `pr-validation.md` | `pr-validation` |
 | `think-before-coding.md` | `think-before-coding` |
 

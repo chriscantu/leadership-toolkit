@@ -572,7 +572,7 @@ function _phase_1f
         "**Architectural invariant.**|pressure-framing-floor.md" \
         "**Emergency bypass — sentinel file check.**|pressure-framing-floor.md"
     set dependent_rules \
-        fat-marker-sketch.md \
+        visual-before-build.md \
         goal-driven.md \
         think-before-coding.md \
         execution-mode.md \
@@ -611,7 +611,7 @@ function _phase_1f
         # Dependent rules must reference at least one file in the floor trio.
         # A strict "all three" check produces false-positives because not every
         # dependent rule delegates to every trio file (e.g. think-before-coding.md
-        # has no pressure-framing-floor delegation; fat-marker-sketch.md has no
+        # has no pressure-framing-floor delegation; visual-before-build.md has no
         # planning-pipeline.md delegation per the Phase 1l registry).
         #
         # Wholesale floor-loss detection is layered: Phase 1l asserts the specific
@@ -883,7 +883,7 @@ function _phase_1l
     # keep in sync when adding new delegate links. Add (rule, target#anchor) pairs
     # here when promoting a new floor delegation.
     set delegate_registry \
-        "fat-marker-sketch.md|pressure-framing-floor.md#pressure-framing-floor,skip-contract.md#emission-contract,pressure-framing-floor.md#emergency-bypass-sentinel,skip-contract.md#override-skip-contract" \
+        "visual-before-build.md|pressure-framing-floor.md#pressure-framing-floor,skip-contract.md#emission-contract,pressure-framing-floor.md#emergency-bypass-sentinel,skip-contract.md#override-skip-contract" \
         "execution-mode.md|pressure-framing-floor.md#pressure-framing-floor,skip-contract.md#emission-contract,pressure-framing-floor.md#emergency-bypass-sentinel,planning-pipeline.md#trivial-tier-criteria" \
         "goal-driven.md|pressure-framing-floor.md#pressure-framing-floor,skip-contract.md#emission-contract,pressure-framing-floor.md#emergency-bypass-sentinel,skip-contract.md#override-skip-contract,skip-contract.md#emission-contract-per-gate" \
         "pr-validation.md|pressure-framing-floor.md#pressure-framing-floor,skip-contract.md#emission-contract,pressure-framing-floor.md#emergency-bypass-sentinel,skip-contract.md#override-skip-contract,skip-contract.md#emission-contract-per-gate" \

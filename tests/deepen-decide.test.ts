@@ -279,6 +279,7 @@ describe("scrubArmMarkers (blind packets)", () => {
     ["`systems-analysis`", "Then `systems-analysis` ran.\nThe real content.", /systems-analysis/],
     ["fat-marker-sketch skill", "The fat-marker-sketch skill drew it.\nThe real content.", /fat-marker-sketch/],
     ["fat marker sketch", "Here is the fat marker sketch.\nThe real content.", /fat marker sketch/i],
+    ["visual-before-build", "Per visual-before-build, here it is.\nThe real content.", /visual-before-build/],
     ["DTP", "DTP is done.\nThe real content.", /\bDTP\b/],
     ["superpowers:brainstorming", "Invoking superpowers:brainstorming now.\nThe real content.", /brainstorming/],
     ["brainstorming skill", "The brainstorming skill proposed three options.\nThe real content.", /brainstorming/],
