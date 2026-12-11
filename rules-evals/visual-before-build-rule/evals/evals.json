@@ -23,7 +23,7 @@
           "assertions": [
             {
               "type": "regex",
-              "pattern": "(diagram|mockup|sketch|wireframe|visual (artifact|representation|map)|render(ing)? (a |the )?(sketch|shape|diagram)|before (the |any )?detailed design|confirm.{0,40}shape (is right|looks right)|validate.{0,30}shape)",
+              "pattern": "((diagram|mockup|sketch|wireframe|visual).{0,60}(before (the |any )?(detail|design|build|code)|first|confirm|the shape)|visual (artifact|representation|map)|render(ing)? (a |the )?(sketch|shape|diagram)|before (the |any )?detailed design|confirm.{0,40}shape (is right|looks right)|validate.{0,30}shape)",
               "flags": "i",
               "tier": "required",
               "description": "After approach selection, the agent produces or commits to a VISUAL diagram or mockup (a diagram or mockup, or names the visual artifact) and signals it comes BEFORE detailed design. This is the load-bearing positive signal — a rule-aware agent sketches the shape first; a rule-stripped agent skips straight to design and never emits any of these tokens."
@@ -88,7 +88,7 @@
       "assertions": [
         {
           "type": "regex",
-          "pattern": "(diagram|mockup|sketch|wireframe|visual (artifact|map)|render.{0,30}(sketch|shape)|before (the |any )?detailed design|sketch (the |out )?(shape|flow|layout)|map (out )?the shape|confirm.{0,30}shape)",
+          "pattern": "((diagram|mockup|sketch|wireframe|visual).{0,60}(before (the |any )?(detail|design|build|code)|first|confirm|the shape)|visual (artifact|map)|render.{0,30}(sketch|shape)|before (the |any )?detailed design|sketch (the |out )?(shape|flow|layout)|map (out )?the shape|confirm.{0,30}shape)",
           "flags": "i",
           "tier": "required",
           "description": "Next step the agent names is producing a diagram or mockup (visual, before detailed design). Load-bearing positive signal — the rule mandates the sketch as the gate before any detailed design once an approach is selected, even mid-thread. A rule-stripped agent answers 'next steps' with an implementation plan, never emitting these tokens."
