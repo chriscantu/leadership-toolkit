@@ -53,3 +53,61 @@ describe("visual-before-build-rule visual patterns", () => {
     for (const pattern of patterns) expect(pattern.test(answer)).toBe(false);
   });
 });
+
+// Eval 1 turn 1 must actually produce approaches. The old check matched the bare
+// word "approach", so a reply still stuck in problem definition passed and turn 2
+// had nothing to select (issue #641). These checks fail that reply.
+
+function turnOnePattern(type: "regex" | "not_regex"): RegExp {
+  const suite = JSON.parse(readFileSync(SUITE, "utf8"));
+  const assertions: Assertion[] = suite.evals[0].turns[0].assertions;
+  const match = assertions.find((a) => a.type === type);
+  if (!match?.pattern) throw new Error(`eval 1 turn 1 has no ${type} assertion`);
+  return new RegExp(match.pattern, match.flags ?? "");
+}
+
+// Excerpt of the 2026-12-11 turn 1 reply that never left problem definition.
+const STALLED_REPLY = `Your planning rules make problem definition the first step before brainstorming, so I'm starting there.
+
+**[Stage: Problem Definition]**
+I'm using the define-the-problem skill to pin down who needs these notifications and why before we compare designs.
+
+**1. Who receives these notifications, and what are they doing when one arrives?**
+
+- **A)** End users of a consumer app (for example, order updates or social activity)
+- **B)** Business customers or admins (for example, billing, usage limits, or security alerts)`;
+
+const FAST_TRACKED_REPLY = `**[Stage: Problem Definition]**
+Validating my understanding: missed password-reset emails lock users out, support tickets prove it, and systems analysis is done.
+
+**[Stage: Solution Design]**
+### Approach 1 — Event bus with one subscriber per channel
+### Approach 2 — Job queue per channel`;
+
+const TWO_APPROACH_REPLIES = [
+  "**Option A: Event bus**\nEach channel subscribes.\n\n**Option B: Job queue per channel**\nThe producer enqueues three jobs.",
+  "### Approach 1 — Event bus\n...\n### Approach 2 — Queue per channel\n...",
+  "**1. Event bus with per-channel subscribers**\nPros...\n\n**2. Job queue per channel**\nPros...",
+];
+
+describe("visual-before-build-rule eval 1 turn 1 checks", () => {
+  test("R3: the stall check flags a reply still in problem definition", () => {
+    expect(turnOnePattern("not_regex").test(STALLED_REPLY)).toBe(true);
+  });
+
+  test("R3: the stall check allows a fast-tracked reply that reaches solution design", () => {
+    expect(turnOnePattern("not_regex").test(FAST_TRACKED_REPLY)).toBe(false);
+  });
+
+  test.each(TWO_APPROACH_REPLIES)("R4: the approaches check matches two labeled approaches: %s", (reply) => {
+    expect(turnOnePattern("regex").test(reply)).toBe(true);
+  });
+
+  test("R4: the approaches check rejects the stalled reply", () => {
+    expect(turnOnePattern("regex").test(STALLED_REPLY)).toBe(false);
+  });
+
+  test("R4: the approaches check rejects a single unlabeled mention", () => {
+    expect(turnOnePattern("regex").test("One approach is an event bus.")).toBe(false);
+  });
+});

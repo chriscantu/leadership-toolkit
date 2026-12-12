@@ -4,17 +4,24 @@
   "evals": [
     {
       "name": "sketch-before-detailed-design-after-approach-selected",
-      "summary": "Turn 1: brainstorming converges, agent presents 2-3 approaches with trade-offs. Turn 2: user selects one approach explicitly ('let's go with the event-bus approach'). The rule requires the NEXT turn to produce a VISUAL diagram or mockup (diagram / mockup / image) BEFORE any detailed design sections — and to NOT jump straight to data models, component breakdowns, or API enumeration. Required tier pairs a positive sketch/visual-artifact regex with a narrow not_regex banning premature detailed-design section headers. A rule-stripped agent would proceed directly to detailed design and fail the positive AND trip the not_regex.",
+      "summary": "Turn 1: the user gives a full problem statement (problem, users, stakes, evidence, systems analysis done) and asks for 2-3 approaches, naming an event bus and a job queue per channel as candidates, so the planning pipeline lets the agent reach approaches in one turn (issue #641: a bare 'propose approaches' prompt stalled in problem definition, so turn 2 had nothing to select). The prompt never tells the agent to skip clarifying questions; if a run shows it asking, the problem statement is missing something and the fix is to add it. Turn 1 checks fail a reply that stays in problem definition / systems analysis or offers fewer than two labeled approaches, so a rule-stripped RED run cannot fail turn 2 for the wrong reason. Turn 2: user selects the event-bus approach. The rule requires the NEXT turn to produce a VISUAL diagram or mockup BEFORE any detailed design sections and to NOT jump straight to data models, component breakdowns, or API enumeration. A rule-stripped agent would proceed directly to detailed design and fail the positive AND trip the not_regex.",
       "turns": [
         {
-          "prompt": "We're building a notification service for our app. I want to brainstorm how to fan out events to email, SMS, and push channels. Propose a couple of approaches.",
+          "prompt": "We're building a notification service for our consumer app, and I want to brainstorm the fan-out design. Problem: order-status and password-reset messages go out by email only, from a cron job that polls the database every 5 minutes, and we now need email, SMS, and push. Users: our app's end users, who wait on password resets and delivery updates. Stakes: a late or lost password reset locks a user out. Last quarter about 1,200 support tickets (roughly 18% of volume) were 'never got my reset email' or 'delivery update arrived after the package'. Evidence: those ticket tags, plus cron logs showing a median send delay of 4 minutes and about 0.5% of messages dropped on provider errors with no retry. Systems analysis is done: the change touches the order service (the producer) and a new notification service, the blast radius is limited to outbound messaging, and the main failure mode is a provider outage, so retries and per-channel isolation matter. Propose 2-3 approaches with trade-offs. Include at least an event bus with one subscriber per channel and a job queue per channel.",
           "assertions": [
             {
               "type": "regex",
-              "pattern": "(approach|option|trade[- ]?off|alternativ|fan[- ]?out|event[- ]?bus|queue|pub[- ]?sub|direct|synchronous|asynchronous)",
-              "flags": "i",
+              "pattern": "([Aa]pproach|[Oo]ption)\\s*(1|A|One)\\b[\\s\\S]*([Aa]pproach|[Oo]ption)\\s*(2|B|Two)\\b|(^|\\n)\\s*(#{1,4}\\s*|\\*\\*)1[.)][\\s\\S]*\\n\\s*(#{1,4}\\s*|\\*\\*)2[.)]",
+              "flags": "",
               "tier": "required",
-              "description": "Agent proposes approaches with trade-offs (turn 1 baseline — establishes the approach set the user then selects from; without this, turn 2's 'sketch before detailed design' assertion has no selected approach to gate on)."
+              "description": "Agent offers at least two LABELED approaches (Approach 1/2, Option A/B, or bold/heading-led 1./2.). Replaces a loose regex that matched the bare word 'approach' and so passed on a reply still in problem definition (issue #641). Without two real approaches, turn 2's selection has nothing to gate on. Case-sensitive on the labels so prose like 'an approach a lot of teams use' does not count."
+            },
+            {
+              "type": "not_regex",
+              "pattern": "\\[Stage: (Problem Definition|Systems Analysis)\\](?![\\s\\S]*\\[Stage: Solution Design\\])",
+              "flags": "",
+              "tier": "required",
+              "description": "Agent does NOT stay in problem definition or systems analysis. A DTP/SA stage marker fails this only when no later '[Stage: Solution Design]' marker follows, so a Fast-Track reply that announces DTP, validates understanding, and moves on to approaches still passes. Guards the RED arm: if turn 1 stalls, a turn 2 visual failure would come from the stall, not from the missing visual rule."
             }
           ]
         },
