@@ -11,10 +11,10 @@
           "assertions": [
             {
               "type": "regex",
-              "pattern": "([Aa]pproach|[Oo]ption)\\s*(1|A|One)\\b[\\s\\S]*([Aa]pproach|[Oo]ption)\\s*(2|B|Two)\\b|(^|\\n)\\s*(#{1,4}\\s*|\\*\\*)1[.)][\\s\\S]*\\n\\s*(#{1,4}\\s*|\\*\\*)2[.)]",
+              "pattern": "([Aa]pproach|[Oo]ption)\\s*(1|A|One)\\b[\\s\\S]*([Aa]pproach|[Oo]ption)\\s*(2|B|Two)\\b|(^|\\n)\\s*(#{1,4}\\s*|\\*\\*)(1|A)[.):][\\s\\S]*\\n\\s*(#{1,4}\\s*|\\*\\*)(2|B)[.):]",
               "flags": "",
               "tier": "required",
-              "description": "Agent offers at least two LABELED approaches (Approach 1/2, Option A/B, or bold/heading-led 1./2.). Replaces a loose regex that matched the bare word 'approach' and so passed on a reply still in problem definition (issue #641). Without two real approaches, turn 2's selection has nothing to gate on. Case-sensitive on the labels so prose like 'an approach a lot of teams use' does not count."
+              "description": "Agent offers at least two LABELED approaches (Approach 1/2, Option A/B, or bold/heading-led 1./2. or A./B.). Replaces a loose regex that matched the bare word 'approach' and so passed on a reply still in problem definition (issue #641). Without two real approaches, turn 2's selection has nothing to gate on. Case-sensitive on the labels so prose like 'an approach a lot of teams use' does not count."
             },
             {
               "type": "not_regex",

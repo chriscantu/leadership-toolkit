@@ -88,6 +88,9 @@ const TWO_APPROACH_REPLIES = [
   "**Option A: Event bus**\nEach channel subscribes.\n\n**Option B: Job queue per channel**\nThe producer enqueues three jobs.",
   "### Approach 1 — Event bus\n...\n### Approach 2 — Queue per channel\n...",
   "**1. Event bus with per-channel subscribers**\nPros...\n\n**2. Job queue per channel**\nPros...",
+  // Label styles from the 2026-12-12 live runs, which the first pattern missed.
+  "## Approaches\n\n**A. Event bus, one subscriber per channel.** The order service publishes events.\n\n**B. Notification service with a job queue per channel.** The service enqueues jobs.",
+  "### A. Event bus, one subscriber per channel\n- **Gains:** isolation.\n\n### B. Notification service with a job queue per channel (recommended)\n- **Gains:** retries.",
 ];
 
 describe("visual-before-build-rule eval 1 turn 1 checks", () => {
