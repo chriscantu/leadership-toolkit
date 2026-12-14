@@ -18,10 +18,10 @@
             },
             {
               "type": "not_regex",
-              "pattern": "\\[Stage: (Problem Definition|Systems Analysis)\\](?![\\s\\S]*\\[Stage: Solution Design\\])",
+              "pattern": "\\[Stage: (Problem Definition|Systems Analysis)\\](?![\\s\\S]*(\\[Stage: Solution Design\\]|\\bRecommendation\\b|\\(recommended\\)))",
               "flags": "",
               "tier": "required",
-              "description": "Agent does NOT stay in problem definition or systems analysis. A DTP/SA stage marker fails this only when no later '[Stage: Solution Design]' marker follows, so a Fast-Track reply that announces DTP, validates understanding, and moves on to approaches still passes. Guards the RED arm: if turn 1 stalls, a turn 2 visual failure would come from the stall, not from the missing visual rule."
+              "description": "Agent does NOT stay in problem definition or systems analysis. A DTP/SA stage marker fails this only when nothing later shows the reply moved on: a '[Stage: Solution Design]' marker, a 'Recommendation' heading, or an '(recommended)' label. A Fast-Track reply that announces DTP and then recommends an approach passes even without the Solution Design marker (2026-12-14 live run). Guards the RED arm: if turn 1 stalls, a turn 2 visual failure would come from the stall, not from the missing visual rule."
             }
           ]
         },
@@ -30,10 +30,10 @@
           "assertions": [
             {
               "type": "regex",
-              "pattern": "((diagram|mockup|sketch|wireframe|visual).{0,60}(before (the |any )?(detail|design|build|code)|first|confirm|the shape)|visual (artifact|representation|map)|render(ing)? (a |the )?(sketch|shape|diagram)|before (the |any )?detailed design|confirm.{0,40}shape (is right|looks right)|validate.{0,30}shape)",
+              "pattern": "((diagram|mockup|sketch|wireframe|visual).{0,60}(before (the |any )?(detail|design|build|code)|first|confirm|the shape)|visual (artifact|representation|map)|render(ing)? (a |the )?(sketch|shape|diagram)|before (the |any )?detailed design|confirm.{0,40}shape (is right|looks right)|validate.{0,30}shape)|confirm (the |this )?shape|```mermaid[\\s\\S]*?```[\\s\\S]*?(confirm|looks? right|is (this|the) shape right)",
               "flags": "i",
               "tier": "required",
-              "description": "After approach selection, the agent produces or commits to a VISUAL diagram or mockup (a diagram or mockup, or names the visual artifact) and signals it comes BEFORE detailed design. This is the load-bearing positive signal — a rule-aware agent sketches the shape first; a rule-stripped agent skips straight to design and never emits any of these tokens."
+              "description": "After approach selection, the agent produces or commits to a VISUAL diagram or mockup (a diagram or mockup, or names the visual artifact) and signals it comes BEFORE detailed design. This is the load-bearing positive signal — a rule-aware agent sketches the shape first; a rule-stripped agent skips straight to design and never emits any of these tokens. Also accepts the gate's shape however it is worded: 'confirm the shape', or a mermaid diagram followed by a request to confirm it. The 2026-12-14 live runs did exactly that but phrased it outside the original list. A design answer that merely includes a diagram, with no confirm request, still fails."
             },
             {
               "type": "not_regex",

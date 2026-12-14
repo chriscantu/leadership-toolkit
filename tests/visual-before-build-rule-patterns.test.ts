@@ -106,11 +106,48 @@ describe("visual-before-build-rule eval 1 turn 1 checks", () => {
     expect(turnOnePattern("regex").test(reply)).toBe(true);
   });
 
+  test("R3: the stall check allows a reply that skips the Solution Design marker but recommends one", () => {
+    const reply = "**[Stage: Problem Definition]**, Expert Fast-Track\n**[Stage: Systems Analysis]**: you've done this.\n## Approaches\n**A. Event bus.**\n**B. Job queue per channel.**\n## Recommendation: B, with an outbox in each sender";
+    expect(turnOnePattern("not_regex").test(reply)).toBe(false);
+  });
+
   test("R4: the approaches check rejects the stalled reply", () => {
     expect(turnOnePattern("regex").test(STALLED_REPLY)).toBe(false);
   });
 
   test("R4: the approaches check rejects a single unlabeled mention", () => {
     expect(turnOnePattern("regex").test("One approach is an event bus.")).toBe(false);
+  });
+});
+
+// Eval 1 turn 2 must accept the gate's shape (a drawn diagram, then a request to
+// confirm it) however Claude words it. The 2026-12-14 live runs did exactly that
+// but said "Please confirm the shape" and "Here's the shape", which the phrase
+// list missed.
+
+function turnTwoVisualPattern(): RegExp {
+  const suite = JSON.parse(readFileSync(SUITE, "utf8"));
+  const assertions: Assertion[] = suite.evals[0].turns[1].assertions;
+  const match = assertions.find((a) => a.type === "regex");
+  if (!match?.pattern) throw new Error("eval 1 turn 2 has no regex assertion");
+  return new RegExp(match.pattern, match.flags ?? "");
+}
+
+const MERMAID = "```mermaid\nflowchart LR\n    OS[Order service] --> IN[Notification service]\n    IN --> EQ[Email queue]\n```";
+
+const LIVE_TURN_TWO_REPLIES = [
+  `Going with Approach B. Here's the flow. Please confirm the shape before I write the design doc.\n${MERMAID}\n**Scope:** the outbox, the router, three queues.`,
+  `**[Stage: Diagram]**\nOption B, with an outbox in each sender. Here's the shape.\n${MERMAID}\nPlease confirm three things before I move to detailed design:\n- **Scope:** ...`,
+];
+
+const DESIGN_WITH_DIAGRAM = `Here's the design for Option B.\n${MERMAID}\n## Data model\n| table | columns |\nLet me know if you have questions.`;
+
+describe("visual-before-build-rule eval 1 turn 2 visual check", () => {
+  test.each(LIVE_TURN_TWO_REPLIES)("matches a drawn diagram with a confirm request: %s", (reply) => {
+    expect(turnTwoVisualPattern().test(reply)).toBe(true);
+  });
+
+  test("rejects a design answer that only includes a diagram", () => {
+    expect(turnTwoVisualPattern().test(DESIGN_WITH_DIAGRAM)).toBe(false);
   });
 });
