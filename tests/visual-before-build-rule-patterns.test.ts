@@ -111,6 +111,13 @@ describe("visual-before-build-rule eval 1 turn 1 checks", () => {
     expect(turnOnePattern("not_regex").test(reply)).toBe(false);
   });
 
+  test("R3: the stall check flags a stalled reply whose answer options mark one as recommended", () => {
+    // Found by /deepen review: "(recommended)" on a clarifying question's option
+    // used to switch the stall check off, and R4 accepts bold **A)** labels.
+    const reply = "**[Stage: Problem Definition]**\nWho receives these notifications?\n**A)** End users (recommended)\n**B)** Admins";
+    expect(turnOnePattern("not_regex").test(reply)).toBe(true);
+  });
+
   test("R4: the approaches check rejects the stalled reply", () => {
     expect(turnOnePattern("regex").test(STALLED_REPLY)).toBe(false);
   });

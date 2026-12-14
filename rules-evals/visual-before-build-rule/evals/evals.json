@@ -18,10 +18,10 @@
             },
             {
               "type": "not_regex",
-              "pattern": "\\[Stage: (Problem Definition|Systems Analysis)\\](?![\\s\\S]*(\\[Stage: Solution Design\\]|\\bRecommendation\\b|\\(recommended\\)))",
+              "pattern": "\\[Stage: (Problem Definition|Systems Analysis)\\](?![\\s\\S]*(\\[Stage: Solution Design\\]|\\n#{1,4}[^\\n]*\\b([Aa]pproaches|[Oo]ptions)\\b|\\n#{1,4}\\s*Recommendation\\b))",
               "flags": "",
               "tier": "required",
-              "description": "Agent does NOT stay in problem definition or systems analysis. A DTP/SA stage marker fails this only when nothing later shows the reply moved on: a '[Stage: Solution Design]' marker, a 'Recommendation' heading, or an '(recommended)' label. A Fast-Track reply that announces DTP and then recommends an approach passes even without the Solution Design marker (2026-12-14 live run). Guards the RED arm: if turn 1 stalls, a turn 2 visual failure would come from the stall, not from the missing visual rule."
+              "description": "Agent does NOT stay in problem definition or systems analysis. A DTP/SA stage marker fails this only when nothing later shows the reply moved on: a '[Stage: Solution Design]' marker, a markdown heading naming the approaches or options, or a 'Recommendation' heading. A Fast-Track reply that announces DTP and then lists approaches under a heading passes even without the Solution Design marker (2026-12-14 live run). A bare '(recommended)' or 'Recommendation' in prose does NOT count, because a clarifying question's answer options can carry one (found by /deepen review). Guards the RED arm: if turn 1 stalls, a turn 2 visual failure would come from the stall, not from the missing visual rule."
             }
           ]
         },
