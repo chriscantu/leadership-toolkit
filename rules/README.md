@@ -226,3 +226,5 @@ The `bin/link-config.fish` script will skip `README.md` files automatically, plu
 Adding a HARD-GATE rule? The 8-rule cap policy, three-condition gate, and
 retroactive audit table live in [`GOVERNANCE.md`](GOVERNANCE.md#hard-gate-cap)
 — not auto-loaded; consulted only at rule-promotion review time.
+
+Maintainer note: the PR and issue Body Format section in `pr-validation.md` loads only because that file is linked. If the rules-reduction program (#527) drops `pr-validation.md`, move the section to a rule that stays first.

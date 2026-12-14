@@ -59,10 +59,6 @@ replace the required labels. PRs still need `## Test Plan` per the
 locator contract in [the procedure reference](references/pr-validation-procedure.md#test-plan-locator-contract). The When to Skip carve-outs apply to the
 test-plan gate only; Body Format has none.
 
-This section rides on this file's symlink. If the rules-reduction
-program (claude-config #527) drops `pr-validation.md`, move this
-section to a surviving rule first.
-
 ## When to Skip
 
 - Single-line edits with no behavioral change (typo, comment, formatting)
