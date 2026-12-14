@@ -72,7 +72,7 @@ See `rules/think-before-coding.md`. Its preamble opens brainstorming's "Propose 
 > *how readable* the code you write is the clarity standard: guard clauses over nested
 > `if`s (max nesting depth ~3, no arrow anti-pattern, extract non-trivial nested loops),
 > intention-revealing names, DRY, pragmatic SOLID. Both apply to new code; `clarity-adversary`
-> and the `code-review` skill enforce the bright lines at review time.
+> and the `standards-review` skill enforce the bright lines at review time.
 
 ### 3. Surgical Changes
 **Touch only what you must. Clean up only your own mess.**
