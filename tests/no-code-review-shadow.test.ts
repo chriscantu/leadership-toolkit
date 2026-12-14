@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { trackedFiles } from "./git-files.ts";
 
 // The vendored two-axis review skill was renamed from `code-review` to
 // `standards-review` so it stops shadowing Claude Code's built-in `/code-review`,
@@ -16,20 +16,14 @@ const SKILL_DIRS = ["skills", ".claude/skills"];
 // `requesting-code-review` or `code-reviewer`.
 const OLD_NAME = /(?<![-\w])\/?code-review(?![-\w])/;
 
-function trackedSkillFiles(): string[] {
-  const out = spawnSync("git", ["ls-files", "-z", "--", ...SKILL_DIRS], { cwd: REPO, encoding: "utf8" });
-  if (out.status !== 0) throw new Error(`git ls-files failed: ${out.stderr}`);
-  return out.stdout.split("\0").filter(Boolean).sort();
-}
-
 describe("the vendored review skill doesn't shadow the built-in /code-review", () => {
   test("no skill folder is named code-review", () => {
-    const shadowing = trackedSkillFiles().filter((f) => /(^|\/)skills\/code-review\//.test(f));
+    const shadowing = trackedFiles(REPO, SKILL_DIRS).filter((f) => /(^|\/)skills\/code-review\//.test(f));
     expect(shadowing).toEqual([]);
   });
 
   test("no skill file refers to the old code-review skill name", () => {
-    const offenders = trackedSkillFiles().filter((f) => OLD_NAME.test(readFileSync(join(REPO, f), "utf8")));
+    const offenders = trackedFiles(REPO, SKILL_DIRS).filter((f) => OLD_NAME.test(readFileSync(join(REPO, f), "utf8")));
     expect(offenders).toEqual([]);
   });
 

@@ -69,6 +69,14 @@ function gate_hook_registered --argument-names home_claude
     test -f $home_claude/settings.json; and grep -q 'rules-shadow\.sh' $home_claude/settings.json
 end
 
+# repo_only_skill_names → the .claude/skills folders that hold this repo's house
+# rules for /ship, /steward and verification. Claude reads them from the working
+# directory, so linking them into ~/.claude would apply this repo's rules to
+# every project. tests/symlinks-test.fish builds its fixture from this list.
+function repo_only_skill_names
+    printf '%s\n' steward verify
+end
+
 function each_symlink_target --argument-names repo home_claude
     if test -z "$repo"; or test -z "$home_claude"
         echo "each_symlink_target: usage: each_symlink_target REPO HOME_CLAUDE" >&2
@@ -80,10 +88,7 @@ function each_symlink_target --argument-names repo home_claude
     # Reversible — delete a name here and reinstall to restore it.
     set -l pruned_skills org-design strategy-doc swot stakeholder-map 1on1-prep risk-register present
     set -l pruned_agents strategy-adversary.md deck-audience-reviewer.md
-    # Repo-only skills: this repo's house rules for /ship, /steward and
-    # verification. Claude reads them from the working directory, so linking
-    # them into ~/.claude would apply this repo's rules to every project.
-    set -l repo_only_skills steward verify
+    set -l repo_only_skills (repo_only_skill_names)
 
     # 1. Markdown directories: rules/, agents/, commands/
     for dir in rules agents commands

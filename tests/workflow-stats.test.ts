@@ -188,7 +188,9 @@ describe("review results come from the session's SPEC-REVIEW.md write", () => {
     expect(metricsFor([write("/x/SPEC-REVIEW.md", "no summary")]).review).toBeNull();
   });
 
-  test("a plain REVIEW.md is not read: Code Review and PR Steward own that name", () => {
+  // Code Review and PR Steward read REVIEW.md as their review rules, so deepen
+  // no longer writes it, and a REVIEW.md in a transcript isn't a deepen report.
+  test("a plain REVIEW.md is not read", () => {
     expect(metricsFor([write("/x/REVIEW.md", summary)]).review).toBeNull();
   });
 });

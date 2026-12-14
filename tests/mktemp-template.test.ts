@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { trackedFiles } from "./git-files.ts";
 
 // macOS mktemp ignores TMPDIR unless it gets an explicit template path. Bare
 // `mktemp`, `mktemp -d` and the `-t name` form all write to /var/folders,
@@ -15,15 +15,6 @@ import { join, resolve } from "node:path";
 // Hooks are left out: they skip their work and exit 0 on purpose.
 
 const REPO = resolve(import.meta.dir, "..");
-
-function shellScripts(): string[] {
-  const out = spawnSync("git", ["ls-files", "-z", "*.fish", "*.sh"], {
-    cwd: REPO,
-    encoding: "utf8",
-  });
-  if (out.status !== 0) throw new Error(`git ls-files failed: ${out.stderr}`);
-  return out.stdout.split("\0").filter(Boolean).sort();
-}
 
 // Returns why a mktemp call is unsafe, or null when it passes a template.
 function problem(args: string): string | null {
@@ -64,7 +55,7 @@ function mustStop(file: string): boolean {
 
 function offenders(): string[] {
   const found: string[] = [];
-  for (const file of shellScripts()) {
+  for (const file of trackedFiles(REPO, ["*.fish", "*.sh"])) {
     const lines = readFileSync(join(REPO, file), "utf8").split("\n");
     lines.forEach((line, i) => {
       if (/^\s*#/.test(line)) return;

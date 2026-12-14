@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { trackedFiles } from "./git-files.ts";
 
 // The Excalidraw MCP canvas was removed (PR #586). No tracked file may tell
 // Claude to use it again. Only history and test evidence may still name it.
@@ -18,15 +18,9 @@ const ALLOWED = [
   /^tests\/render-templates\.test\.ts$/, // negative assertions
 ];
 
-function trackedFiles(): string[] {
-  const out = spawnSync("git", ["ls-files", "-z"], { cwd: REPO, encoding: "utf8" });
-  if (out.status !== 0) throw new Error(`git ls-files failed: ${out.stderr}`);
-  return out.stdout.split("\0").filter(Boolean).sort();
-}
-
 describe("Excalidraw is gone", () => {
   test("no tracked file outside history and test evidence mentions it", () => {
-    const offenders = trackedFiles()
+    const offenders = trackedFiles(REPO)
       .filter((f) => !ALLOWED.some((re) => re.test(f)))
       .filter((f) => {
         const text = readFileSync(join(REPO, f), "latin1");
