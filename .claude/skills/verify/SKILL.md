@@ -4,7 +4,7 @@ description: Check a change to this repo end to end. Use before committing or cl
 ---
 
 1. Run `bun run typecheck`. It must exit 0.
-2. Run `bun test tests/`. All tests must pass. Inside the Claude Code sandbox, `tests/no-excalidraw.test.ts` can fail with `EPERM` on `.env.example` fixtures; that failure comes from the sandbox, so confirm it in a normal terminal.
+2. Run `bun test tests/`. All tests must pass. Inside the Claude Code sandbox, a test that scans tracked files can fail with `EPERM` on `.env.example` fixtures. Re-run it in a normal terminal before calling the failure a sandbox one: the `EPERM` error can hide a real failure in the same test.
 3. Run `fish validate.fish`. It must exit 0.
 4. If the change touches a rule in `rules/` or a skill in `skills/`, run its eval suite:
    1. Run `fish bin/setup-eval-home.fish` so the eval home links the current rules.
