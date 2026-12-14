@@ -28,6 +28,7 @@ Each cell lists the required assertions passed, out of 3.
 - **First attempt was contaminated and discarded.** The first scenario (finding past 1:1 notes) overlapped this config's own `/1on1-prep` skill. The model found it, judged that the problem statement might change, and correctly took the new Handoff's exception path: it stopped and asked. The scenario now uses a domain outside this config (a food bank's driver sign-up sheet).
 - **The precondition checks the stage banner, not a Skill call.** A `/systems-analysis` prompt expands the skill inline, so no Skill tool call appears for it.
 - The exception path (stop when the problem statement changes) has no dedicated eval. It was observed once, in the discarded first attempt.
+- **Prompt tightened on 2026-12-13.** The prompt said both "the coordinator double-books" and "two volunteers claim the same route", and it didn't say what caused the missed deliveries. In 4 of 6 runs on 2026-12-13 (on `main` and on PR #647), the agent took the exception path and asked about those gaps. The prompt now answers them. The matrix above was recorded with the old prompt; re-run 3 GREEN and 3 RED before relying on it.
 
 ## Transcript references
 
