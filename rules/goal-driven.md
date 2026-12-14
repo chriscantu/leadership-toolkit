@@ -74,6 +74,9 @@ verify result as ground truth:
   passes
 - Cannot run verify (missing tool, environment, physical device) → flag
   explicitly in the response, do NOT silently mark complete
+- Same verify still failing after 3 rounds of fixes → stop, report what you
+  tried, and ask the user; three failed rounds usually mean the approach
+  is wrong, not the last fix
 
 This is what enables independent looping. Strong success criteria = you can
 work without constant clarification. Weak criteria ("make it work") = you

@@ -42,7 +42,7 @@ export interface SessionMetrics {
   userTurnsBeforeSpec: number | null;
   corrections: number;
   specWritten: boolean;
-  /** Summary line of the last REVIEW.md this session (or its subagents) wrote. */
+  /** Summary line of the last SPEC-REVIEW.md this session (or its subagents) wrote. */
   review: ReviewSummary | null;
   /** First event's timestamp in ms, or null when no event has one. */
   startedAt: number | null;
@@ -64,7 +64,7 @@ const CORRECTION_RE = /^(no|nope|that's not|that is not|wrong|actually|stop|don'
 // Where each workflow writes its spec: SPEC.md (/deepen, the interview prompt),
 // .scratch/<slug>/spec.md (grilling), docs/superpowers/specs/*.md (the pipeline).
 const SPEC_PATH_RE = /(^|\/)spec\.md$|(^|\/)docs\/superpowers\/specs\/[^/]+\.md$/i;
-const REVIEW_PATH_RE = /(^|\/)REVIEW\.md$/;
+const REVIEW_PATH_RE = /(^|\/)SPEC-REVIEW\.md$/;
 
 function contentBlocks(e: TranscriptEvent): Record<string, unknown>[] {
   const c = e.message?.content;
@@ -175,7 +175,7 @@ const timeOf = (e: TranscriptEvent): number | null => {
 };
 
 /**
- * Summary line of the latest REVIEW.md write. `/deepen review` may write it from
+ * Summary line of the latest SPEC-REVIEW.md write. `/deepen review` may write it from
  * a subagent, and `events` lists the main transcript before the subagents', so
  * writes are ordered by timestamp (stable, so untimed writes keep file order).
  */

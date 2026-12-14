@@ -39,6 +39,9 @@ function make_repo_fixture
     echo "# command" > $fixture/commands/baz.md
     echo "# skill" > $fixture/skills/myskill/SKILL.md
     echo "# vendored skill" > $fixture/.claude/skills/vendored/SKILL.md
+    mkdir -p $fixture/.claude/skills/steward $fixture/.claude/skills/verify
+    echo "# repo-only steward" > $fixture/.claude/skills/steward/SKILL.md
+    echo "# repo-only verify" > $fixture/.claude/skills/verify/SKILL.md
     printf '#!/usr/bin/env bash\necho ok\n' > $fixture/hooks/real.sh
     printf '#!/usr/bin/env bash\necho fixture\n' > $fixture/hooks/test-fixture.sh
     chmod +x $fixture/hooks/*.sh
@@ -140,6 +143,20 @@ if test $found_vendored_dir -eq 1
     t_pass ".claude/skills/vendored yielded as kind=dir into home/skills/"
 else
     t_fail ".claude/skills/vendored not yielded as dir into home/skills/: $entries"
+end
+
+# Repo-only skills (steward, verify) hold this repo's house rules; /ship reads
+# them from the working directory, so they must not be globalized.
+set leaked_repo_only 0
+for entry in $entries
+    if string match -qr 'skills/(steward|verify)\|' $entry
+        set leaked_repo_only 1
+    end
+end
+if test $leaked_repo_only -eq 0
+    t_pass "repo-only .claude/skills (steward, verify) are not linked into home/skills/"
+else
+    t_fail "repo-only skill linked globally: $entries"
 end
 
 # README.md must NOT appear

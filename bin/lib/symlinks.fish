@@ -80,6 +80,10 @@ function each_symlink_target --argument-names repo home_claude
     # Reversible — delete a name here and reinstall to restore it.
     set -l pruned_skills org-design strategy-doc swot stakeholder-map 1on1-prep risk-register present
     set -l pruned_agents strategy-adversary.md deck-audience-reviewer.md
+    # Repo-only skills: this repo's house rules for /ship, /steward and
+    # verification. Claude reads them from the working directory, so linking
+    # them into ~/.claude would apply this repo's rules to every project.
+    set -l repo_only_skills steward verify
 
     # 1. Markdown directories: rules/, agents/, commands/
     for dir in rules agents commands
@@ -140,6 +144,9 @@ function each_symlink_target --argument-names repo home_claude
         for src_dir in $vendored_src/*/
             set -l src (string trim --right --chars=/ $src_dir)
             set -l name (basename $src)
+            if contains $name $repo_only_skills
+                continue
+            end
             printf 'dir|%s|%s|%s\n' $src $home_claude/skills/$name "skills/$name"
         end
     end
