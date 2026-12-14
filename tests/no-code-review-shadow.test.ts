@@ -11,6 +11,9 @@ import { trackedFiles } from "./git-files.ts";
 
 const REPO = resolve(import.meta.dir, "..");
 const SKILL_DIRS = ["skills", ".claude/skills"];
+// Folders whose files can name a skill: skills, commands, agents, and the global
+// CLAUDE.md that link-config installs.
+const NAMING_DIRS = [...SKILL_DIRS, "commands", "agents", "global"];
 
 // Matches `code-review` and `/code-review` as a name, but not
 // `requesting-code-review` or `code-reviewer`.
@@ -22,8 +25,8 @@ describe("the vendored review skill doesn't shadow the built-in /code-review", (
     expect(shadowing).toEqual([]);
   });
 
-  test("no skill file refers to the old code-review skill name", () => {
-    const offenders = trackedFiles(REPO, SKILL_DIRS).filter((f) => OLD_NAME.test(readFileSync(join(REPO, f), "utf8")));
+  test("no skill, command, agent, or global file refers to the old code-review skill name", () => {
+    const offenders = trackedFiles(REPO, NAMING_DIRS).filter((f) => OLD_NAME.test(readFileSync(join(REPO, f), "utf8")));
     expect(offenders).toEqual([]);
   });
 

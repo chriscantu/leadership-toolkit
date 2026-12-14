@@ -159,7 +159,7 @@ describe("sessionMetrics", () => {
   });
 });
 
-describe("review results come from the session's SPEC-REVIEW.md write", () => {
+describe("review results come from the session's deepen review write", () => {
   const summary = "<!-- deepen-review: total=4 pass=3 fail=1 untested=0 -->\n| R1 | PASS |";
 
   test("a SPEC-REVIEW.md written in the main transcript is read", () => {
@@ -188,10 +188,21 @@ describe("review results come from the session's SPEC-REVIEW.md write", () => {
     expect(metricsFor([write("/x/SPEC-REVIEW.md", "no summary")]).review).toBeNull();
   });
 
-  // Code Review and PR Steward read REVIEW.md as their review rules, so deepen
-  // no longer writes it, and a REVIEW.md in a transcript isn't a deepen report.
-  test("a plain REVIEW.md is not read", () => {
-    expect(metricsFor([write("/x/REVIEW.md", summary)]).review).toBeNull();
+  test("an untimed rewrite after a timed write still wins", () => {
+    const timed = { ...write("/x/SPEC-REVIEW.md", summary), timestamp: "2026-12-01T10:00:00Z" };
+    const untimedRedo = write("/x/SPEC-REVIEW.md", "<!-- deepen-review: total=4 pass=4 fail=0 untested=0 -->");
+    expect(metricsFor([timed, untimedRedo]).review?.pass).toBe(4);
+  });
+
+  // Before #651, /deepen named its report REVIEW.md. Code Review and PR Steward
+  // read REVIEW.md as their review rules, so the deepen-review marker is what
+  // tells an old deepen report apart from a rules file.
+  test("a pre-#651 REVIEW.md with the deepen-review marker is read", () => {
+    expect(metricsFor([typed("deepen"), write("/x/REVIEW.md", summary)]).review).toEqual({ total: 4, pass: 3, fail: 1, untested: 0 });
+  });
+
+  test("a REVIEW.md with no marker, such as a review rules file, gives null", () => {
+    expect(metricsFor([write("/x/REVIEW.md", "# Review rules\n- Flag unhandled promises.")]).review).toBeNull();
   });
 });
 
