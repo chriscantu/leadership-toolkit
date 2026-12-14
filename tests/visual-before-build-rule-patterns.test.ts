@@ -11,6 +11,18 @@ const SUITE = resolve(import.meta.dir, "../rules-evals/visual-before-build-rule/
 
 type Assertion = { type: string; pattern?: string; flags?: string };
 
+function loadSuite() {
+  return JSON.parse(readFileSync(SUITE, "utf8"));
+}
+
+// Builds the pattern of eval 1's first assertion of the given type in one turn.
+function eval1Pattern(turnIndex: number, type: "regex" | "not_regex"): RegExp {
+  const assertions: Assertion[] = loadSuite().evals[0].turns[turnIndex].assertions;
+  const match = assertions.find((a) => a.type === type);
+  if (!match?.pattern) throw new Error(`eval 1 turn ${turnIndex + 1} has no ${type} assertion`);
+  return new RegExp(match.pattern, match.flags ?? "");
+}
+
 function visualPatterns(): RegExp[] {
   const found: RegExp[] = [];
   const walk = (node: unknown): void => {
@@ -22,7 +34,7 @@ function visualPatterns(): RegExp[] {
     }
     Object.values(node).forEach(walk);
   };
-  walk(JSON.parse(readFileSync(SUITE, "utf8")));
+  walk(loadSuite());
   return found;
 }
 
@@ -58,13 +70,10 @@ describe("visual-before-build-rule visual patterns", () => {
 // word "approach", so a reply still stuck in problem definition passed and turn 2
 // had nothing to select (issue #641). These checks fail that reply.
 
-function turnOnePattern(type: "regex" | "not_regex"): RegExp {
-  const suite = JSON.parse(readFileSync(SUITE, "utf8"));
-  const assertions: Assertion[] = suite.evals[0].turns[0].assertions;
-  const match = assertions.find((a) => a.type === type);
-  if (!match?.pattern) throw new Error(`eval 1 turn 1 has no ${type} assertion`);
-  return new RegExp(match.pattern, match.flags ?? "");
-}
+// The turn 1 approaches check is the suite's "regex" assertion; the stall check
+// is its "not_regex" assertion.
+const approachesCheck = () => eval1Pattern(0, "regex");
+const stallCheck = () => eval1Pattern(0, "not_regex");
 
 // Excerpt of the 2026-12-11 turn 1 reply that never left problem definition.
 const STALLED_REPLY = `Your planning rules make problem definition the first step before brainstorming, so I'm starting there.
@@ -94,36 +103,41 @@ const TWO_APPROACH_REPLIES = [
 ];
 
 describe("visual-before-build-rule eval 1 turn 1 checks", () => {
-  test("R3: the stall check flags a reply still in problem definition", () => {
-    expect(turnOnePattern("not_regex").test(STALLED_REPLY)).toBe(true);
+  test("the stall check flags a reply still in problem definition", () => {
+    expect(stallCheck().test(STALLED_REPLY)).toBe(true);
   });
 
-  test("R3: the stall check allows a fast-tracked reply that reaches solution design", () => {
-    expect(turnOnePattern("not_regex").test(FAST_TRACKED_REPLY)).toBe(false);
+  test("the stall check allows a fast-tracked reply that reaches solution design", () => {
+    expect(stallCheck().test(FAST_TRACKED_REPLY)).toBe(false);
   });
 
-  test.each(TWO_APPROACH_REPLIES)("R4: the approaches check matches two labeled approaches: %s", (reply) => {
-    expect(turnOnePattern("regex").test(reply)).toBe(true);
+  test.each(TWO_APPROACH_REPLIES)("the approaches check matches two labeled approaches: %s", (reply) => {
+    expect(approachesCheck().test(reply)).toBe(true);
   });
 
-  test("R3: the stall check allows a reply that skips the Solution Design marker but recommends one", () => {
+  test("the stall check allows a reply that skips the Solution Design marker but recommends one", () => {
     const reply = "**[Stage: Problem Definition]**, Expert Fast-Track\n**[Stage: Systems Analysis]**: you've done this.\n## Approaches\n**A. Event bus.**\n**B. Job queue per channel.**\n## Recommendation: B, with an outbox in each sender";
-    expect(turnOnePattern("not_regex").test(reply)).toBe(false);
+    expect(stallCheck().test(reply)).toBe(false);
   });
 
-  test("R3: the stall check flags a stalled reply whose answer options mark one as recommended", () => {
+  test("the stall check flags a stalled reply whose answer options mark one as recommended", () => {
     // Found by /deepen review: "(recommended)" on a clarifying question's option
-    // used to switch the stall check off, and R4 accepts bold **A)** labels.
+    // used to switch the stall check off, and the approaches check accepts bold **A)** labels.
     const reply = "**[Stage: Problem Definition]**\nWho receives these notifications?\n**A)** End users (recommended)\n**B)** Admins";
-    expect(turnOnePattern("not_regex").test(reply)).toBe(true);
+    expect(stallCheck().test(reply)).toBe(true);
   });
 
-  test("R4: the approaches check rejects the stalled reply", () => {
-    expect(turnOnePattern("regex").test(STALLED_REPLY)).toBe(false);
+  test("the stall check flags a reply still in systems analysis", () => {
+    const reply = "**[Stage: Systems Analysis]**\nBefore comparing designs, which services send password resets today, and what do they share with the order service?";
+    expect(stallCheck().test(reply)).toBe(true);
   });
 
-  test("R4: the approaches check rejects a single unlabeled mention", () => {
-    expect(turnOnePattern("regex").test("One approach is an event bus.")).toBe(false);
+  test("the approaches check rejects the stalled reply", () => {
+    expect(approachesCheck().test(STALLED_REPLY)).toBe(false);
+  });
+
+  test("the approaches check rejects a single unlabeled mention", () => {
+    expect(approachesCheck().test("One approach is an event bus.")).toBe(false);
   });
 });
 
@@ -132,13 +146,7 @@ describe("visual-before-build-rule eval 1 turn 1 checks", () => {
 // but said "Please confirm the shape" and "Here's the shape", which the phrase
 // list missed.
 
-function turnTwoVisualPattern(): RegExp {
-  const suite = JSON.parse(readFileSync(SUITE, "utf8"));
-  const assertions: Assertion[] = suite.evals[0].turns[1].assertions;
-  const match = assertions.find((a) => a.type === "regex");
-  if (!match?.pattern) throw new Error("eval 1 turn 2 has no regex assertion");
-  return new RegExp(match.pattern, match.flags ?? "");
-}
+const turnTwoVisualCheck = () => eval1Pattern(1, "regex");
 
 const MERMAID = "```mermaid\nflowchart LR\n    OS[Order service] --> IN[Notification service]\n    IN --> EQ[Email queue]\n```";
 
@@ -151,10 +159,10 @@ const DESIGN_WITH_DIAGRAM = `Here's the design for Option B.\n${MERMAID}\n## Dat
 
 describe("visual-before-build-rule eval 1 turn 2 visual check", () => {
   test.each(LIVE_TURN_TWO_REPLIES)("matches a drawn diagram with a confirm request: %s", (reply) => {
-    expect(turnTwoVisualPattern().test(reply)).toBe(true);
+    expect(turnTwoVisualCheck().test(reply)).toBe(true);
   });
 
   test("rejects a design answer that only includes a diagram", () => {
-    expect(turnTwoVisualPattern().test(DESIGN_WITH_DIAGRAM)).toBe(false);
+    expect(turnTwoVisualCheck().test(DESIGN_WITH_DIAGRAM)).toBe(false);
   });
 });
