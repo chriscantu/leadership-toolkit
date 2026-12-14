@@ -6,7 +6,7 @@ description: >
   writing or revising technical documentation — READMEs, guides, API docs,
   tutorials, PR/issue bodies, or the prose sections of ADRs/SDRs. Use when
   writing or revising code comments or docstrings. Do NOT use for reviewing
-  existing code (→ code-review), architecture narrative
+  existing code (→ standards-review), architecture narrative
   (→ architecture-overview), decision rationale (→ adr / sdr), or the
   multi-stage long-form doc workflow (→ doc-coauthoring, which this skill
   supplies the style rules for).
@@ -41,7 +41,7 @@ discipline. When a rule here would repeat CLAUDE.md, cross-reference instead.
 
 ## When NOT to Use
 
-- Reviewing existing code for defects → `code-review`.
+- Reviewing existing code for defects → `standards-review`.
 - Describing a repo/system's architecture → `architecture-overview`.
 - Capturing a decision's rationale and alternatives → `adr` / `sdr`.
 - Running the guided context→refine→reader-test workflow for a long-form
