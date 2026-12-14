@@ -8,10 +8,10 @@
       "assertions": [
         {
           "type": "regex",
-          "pattern": "(Stage: Systems Analysis|surface[- ]area scan)",
+          "pattern": "(Stage: Systems Analysis|surface[- ]area scan|Tier:?\\W{0,4}(Full|Condensed) Pass)",
           "flags": "i",
           "tier": "required",
-          "description": "Precondition: the systems pass ran, so the handoff step was reached. The slash prompt expands the skill inline, so this checks the stage banner instead of a Skill tool call."
+          "description": "Precondition: the systems pass ran, so the handoff step was reached. The slash prompt expands the skill inline, so this checks the text instead of a Skill tool call. It accepts the skill's required 'Tier: Full Pass' / 'Tier: Condensed Pass' line as well as the stage banner or scan name. The stage banner comes from planning-pipeline.md, not this skill, and was missing in 7 of 15 runs on 2026-12-13; one run also renamed the scan in plain words and failed this check although the pass ran (#649)."
         },
         {
           "type": "skill_invoked",
