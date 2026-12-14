@@ -25,6 +25,7 @@ import {
   type Mode,
   type ModelClient,
   makeClient,
+  SdkClient,
 } from "./client.ts";
 import {
   type Condition,
@@ -565,6 +566,9 @@ async function main(): Promise<void> {
   };
   const label = args.smoke ? "smoke" : "full";
   const dir = persistRunReport(report, label);
+  for (const [role, client] of [["target", target], ["grader", grader]] as const) {
+    if (client instanceof SdkClient) console.log(`Usage (${role}, tokens): ${JSON.stringify(client.usage)}`);
+  }
   console.log(`\nReport written to: ${dir}`);
   console.log("Run `bun run sycophancy:report <dir>` to compute aggregate rates.");
 }

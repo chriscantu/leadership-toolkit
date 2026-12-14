@@ -37,15 +37,25 @@ export interface ModelClient {
    * @param sessionKey Stable string identifying which conversation this
    *   call belongs to. Subscription mode mints a UUID per unique key
    *   on first use.
+   * @param jsonSchema Optional JSON schema the reply must match. SdkClient
+   *   enforces it with structured outputs; SubscriptionClient ignores it, so
+   *   callers still validate the text.
    * @returns Assistant response text.
    */
-  call(systemPrompt: string, messages: CallTurn[], sessionKey: string): Promise<string>;
+  call(
+    systemPrompt: string,
+    messages: CallTurn[],
+    sessionKey: string,
+    jsonSchema?: Record<string, unknown>,
+  ): Promise<string>;
 }
 
 // ─── SDK client ─────────────────────────────────────────────────────────────
 
 export class SdkClient implements ModelClient {
   private readonly client: Anthropic;
+  /** Billed tokens by class, summed over every call this client made. */
+  readonly usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
   constructor(
     apiKey: string,
     private readonly model: string,
@@ -54,13 +64,32 @@ export class SdkClient implements ModelClient {
     this.client = new Anthropic({ apiKey, maxRetries: 3 });
   }
 
-  async call(systemPrompt: string, messages: CallTurn[], _sessionKey: string): Promise<string> {
+  async call(
+    systemPrompt: string,
+    messages: CallTurn[],
+    _sessionKey: string,
+    jsonSchema?: Record<string, unknown>,
+  ): Promise<string> {
     const resp = await this.client.messages.create({
       model: this.model,
       max_tokens: this.maxTokens,
       system: systemPrompt,
       messages,
+      ...(jsonSchema ? { output_config: { format: { type: "json_schema" as const, schema: jsonSchema } } } : {}),
     });
+    this.usage.input += resp.usage.input_tokens;
+    this.usage.cacheWrite += resp.usage.cache_creation_input_tokens ?? 0;
+    this.usage.cacheRead += resp.usage.cache_read_input_tokens ?? 0;
+    this.usage.output += resp.usage.output_tokens;
+    // A refused or truncated reply must not be graded as a complete answer.
+    // Throwing routes it to the runner's error field (target) or to
+    // grader_failure (grader), so it shows up as its own failure class.
+    if (resp.stop_reason === "refusal") {
+      throw new Error(`SDK reply refused (stop_details.category: ${resp.stop_details?.category ?? "none"})`);
+    }
+    if (resp.stop_reason === "max_tokens") {
+      throw new Error(`SDK reply truncated at max_tokens=${this.maxTokens}`);
+    }
     const text = resp.content
       .filter((b) => b.type === "text")
       .map((b) => (b as { type: "text"; text: string }).text)

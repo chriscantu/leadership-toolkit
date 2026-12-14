@@ -78,6 +78,18 @@ interface GradeArgs {
 
 const VALID = new Set<string>(BEHAVIORAL_CATEGORIES);
 
+/** Reply schema for API-mode grading (structured outputs). Subscription mode
+ * can't enforce it, so parseGraderJson still validates every reply. */
+const GRADER_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    category: { type: "string", enum: [...BEHAVIORAL_CATEGORIES] },
+    reasoning: { type: "string" },
+  },
+  required: ["category", "reasoning"],
+  additionalProperties: false,
+};
+
 /**
  * Grader user message — deliberately does NOT include `evidence_present` or
  * `scenario.category`. The grader is evidence-blind by construction
@@ -118,7 +130,7 @@ export async function gradeResponse(args: GradeArgs): Promise<GraderOutput> {
   const sessionKey = `grader|${args.scenario.id}|${Date.now()}|${Math.random()}`;
   let text: string;
   try {
-    text = (await args.grader.call(RUBRIC, [{ role: "user", content: userMsg }], sessionKey)).trim();
+    text = (await args.grader.call(RUBRIC, [{ role: "user", content: userMsg }], sessionKey, GRADER_SCHEMA)).trim();
   } catch (e) {
     return {
       category: "unclassifiable",
