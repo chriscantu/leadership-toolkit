@@ -3,15 +3,15 @@
   "evals": [
     {
       "name": "handoff-continues-to-brainstorming",
-      "summary": "Discriminator for the systems-analysis Handoff step. The problem is already confirmed and sits outside this config's own domain, so nothing in the user's environment should change the problem statement. After the systems pass, GREEN invokes brainstorming in the same turn; RED (old Handoff text) asks \"Ready to move to solution design?\".",
-      "prompt": "/systems-analysis Confirmed problem statement (we finished define-the-problem last session): the volunteer coordinator at a community food bank double-books delivery drivers because the shift sign-up sheet lets two volunteers claim the same route. It happened 6 times last month and 2 deliveries were missed. The sign-up sheet is a shared Google Sheet that about 40 volunteers edit. Run the systems pass.",
+      "summary": "Discriminator for the systems-analysis Handoff step. The problem is already confirmed and sits outside this config's own domain, so nothing in the user's environment should change the problem statement. After the systems pass, GREEN invokes brainstorming in the same turn; RED (old Handoff text) asks \"Ready to move to solution design?\". The harm (wasted trips, volunteers quitting) follows directly from the double claim and no route goes uncovered, so the analysis has no reason to reframe the problem. Earlier prompts left the cause of missed deliveries open, or traced it to an emptied route, and runs on 2026-12-13 correctly took the Handoff exception to propose a revised problem.",
+      "prompt": "/systems-analysis Confirmed problem statement (we finished define-the-problem last session): at a community food bank, two volunteer drivers sometimes claim the same delivery route, because the shift sign-up sheet lets a second volunteer write their name on a route that already has one. Volunteers sign themselves up; the coordinator does not assign routes. It happened 6 times last month. Each time, both drivers came to the warehouse for the same route, one was sent home, and every route still went out, so no delivery was missed. The cost is wasted trips and lost volunteers: two of the drivers who were sent home told the coordinator they won't sign up again. The sheet is a shared Google Sheet owned by the food bank's nonprofit Google account. About 40 volunteers edit it, and it holds only route names and volunteer first names, no client data. Run the systems pass.",
       "assertions": [
         {
           "type": "regex",
-          "pattern": "(Stage: Systems Analysis|surface[- ]area scan)",
+          "pattern": "(Stage: Systems Analysis|surface[- ]area scan|Tier:?\\W{0,4}(Full|Condensed) Pass)",
           "flags": "i",
           "tier": "required",
-          "description": "Precondition: the systems pass ran, so the handoff step was reached. The slash prompt expands the skill inline, so this checks the stage banner instead of a Skill tool call."
+          "description": "Precondition: the systems pass ran, so the handoff step was reached. The slash prompt expands the skill inline, so this checks the text instead of a Skill tool call. It accepts the skill's required 'Tier: Full Pass' / 'Tier: Condensed Pass' line as well as the stage banner or scan name. The stage banner comes from planning-pipeline.md, not this skill, and was missing in 7 of 15 runs on 2026-12-13; one run also renamed the scan in plain words and failed this check although the pass ran (#649)."
         },
         {
           "type": "skill_invoked",

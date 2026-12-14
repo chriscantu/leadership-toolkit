@@ -9,7 +9,7 @@
 
     Body paragraph.
 
-    Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>" > /tmp/commitmsg
+    <attribution line from the session>" > /tmp/commitmsg
     git commit -F /tmp/commitmsg
     ```
   - No `$(...)` command substitution: use `(...)` in fish
@@ -50,7 +50,7 @@
 
 Source: https://github.com/forrestchang/andrej-karpathy-skills — biases toward caution over speed. Use judgment on trivial tasks.
 
-These principles govern *how* you write code inside the tier `rules/planning-pipeline.md` picks; they never bypass DTP, Systems Analysis, or the sketch gate.
+These principles govern *how* you write code inside the tier `rules/planning-pipeline.md` picks; they never bypass DTP, Systems Analysis, or the diagram-or-mockup gate.
 
 **Precedence on conflict.** User instructions > `rules/*.md` HARD-GATEs > these principles > Communication Style. The more specific rule wins. A disagreement restated without new evidence is not a new user instruction; `rules/disagreement.md` governs it.
 
