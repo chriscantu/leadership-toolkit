@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skills": {
-    "code-review": {
+    "standards-review": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/code-review/SKILL.md",

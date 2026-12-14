@@ -159,33 +159,39 @@ describe("sessionMetrics", () => {
   });
 });
 
-describe("review results come from the session's REVIEW.md write", () => {
+describe("review results come from the session's SPEC-REVIEW.md write", () => {
   const summary = "<!-- deepen-review: total=4 pass=3 fail=1 untested=0 -->\n| R1 | PASS |";
 
-  test("a REVIEW.md written in the main transcript is read", () => {
-    const m = metricsFor([typed("deepen"), write("/x/REVIEW.md", summary)]);
+  test("a SPEC-REVIEW.md written in the main transcript is read", () => {
+    const m = metricsFor([typed("deepen"), write("/x/SPEC-REVIEW.md", summary)]);
     expect(m.review).toEqual({ total: 4, pass: 3, fail: 1, untested: 0 });
   });
 
-  test("a REVIEW.md written by the review subagent is read", () => {
-    expect(metricsFor([typed("deepen")], [[write("/x/REVIEW.md", summary)]]).review).toEqual({ total: 4, pass: 3, fail: 1, untested: 0 });
+  test("a SPEC-REVIEW.md written by the review subagent is read", () => {
+    expect(metricsFor([typed("deepen")], [[write("/x/SPEC-REVIEW.md", summary)]]).review).toEqual({ total: 4, pass: 3, fail: 1, untested: 0 });
   });
 
   test("the last write wins when the review is rewritten", () => {
     const redo = "<!-- deepen-review: total=4 pass=4 fail=0 untested=0 -->";
-    expect(metricsFor([write("/x/REVIEW.md", summary), write("/x/REVIEW.md", redo)]).review?.pass).toBe(4);
+    expect(metricsFor([write("/x/SPEC-REVIEW.md", summary), write("/x/SPEC-REVIEW.md", redo)]).review?.pass).toBe(4);
   });
 
   test("the latest write by timestamp wins, even when it is in the main transcript and an older one is in a subagent", () => {
     const at = (e: TranscriptEvent, timestamp: string) => ({ ...e, timestamp });
-    const older = at(write("/x/REVIEW.md", summary), "2026-12-01T10:00:00Z");
-    const newer = at(write("/x/REVIEW.md", "<!-- deepen-review: total=4 pass=4 fail=0 untested=0 -->"), "2026-12-01T11:00:00Z");
+    const older = at(write("/x/SPEC-REVIEW.md", summary), "2026-12-01T10:00:00Z");
+    const newer = at(write("/x/SPEC-REVIEW.md", "<!-- deepen-review: total=4 pass=4 fail=0 untested=0 -->"), "2026-12-01T11:00:00Z");
     expect(metricsFor([newer], [[older]]).review?.pass).toBe(4);
   });
 
-  test("no REVIEW.md, or one without a summary line, gives null", () => {
+  test("no SPEC-REVIEW.md, or one without a summary line, gives null", () => {
     expect(metricsFor([human("a")]).review).toBeNull();
-    expect(metricsFor([write("/x/REVIEW.md", "no summary")]).review).toBeNull();
+    expect(metricsFor([write("/x/SPEC-REVIEW.md", "no summary")]).review).toBeNull();
+  });
+
+  // Code Review and PR Steward read REVIEW.md as their review rules, so deepen
+  // no longer writes it, and a REVIEW.md in a transcript isn't a deepen report.
+  test("a plain REVIEW.md is not read", () => {
+    expect(metricsFor([write("/x/REVIEW.md", summary)]).review).toBeNull();
   });
 });
 

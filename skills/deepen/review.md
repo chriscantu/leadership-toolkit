@@ -8,7 +8,7 @@ Checks the build against `SPEC.md`. Run it after the build, with `/deepen review
    - **PASS:** the check ran and showed the behavior.
    - **FAIL:** the check ran and did not show it, or the code contradicts it.
    - **UNTESTED:** the check could not run, or does not exist. Say why.
-4. Write `REVIEW.md` next to `SPEC.md`. Its first line is the summary for the analytics script, in exactly this format:
+4. Write `SPEC-REVIEW.md` next to `SPEC.md`. Keep the `SPEC-` prefix: Code Review and PR Steward read the name without it as their review rules. Its first line is the summary for the analytics script, in exactly this format:
 
    `<!-- deepen-review: total=<n> pass=<n> fail=<n> untested=<n> -->`
 

@@ -90,8 +90,9 @@ describe("skills/deepen/spec-template.md", () => {
 });
 
 describe("skills/deepen/review.md", () => {
-  test("gives the exact REVIEW.md summary-line format and skips style", () => {
+  test("gives the exact SPEC-REVIEW.md summary-line format and skips style", () => {
     const review = read("review.md");
+    expect(review).toContain("Write `SPEC-REVIEW.md`");
     expect(review).toContain(
       "<!-- deepen-review: total=<n> pass=<n> fail=<n> untested=<n> -->",
     );
