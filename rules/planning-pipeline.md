@@ -107,10 +107,7 @@ sentinel is active, "this is trivial" claims are honored without the four-criter
 check, same as bypass disables DTP routing on pressure framings. Bypass remains
 intentionally visible per the banner contract in
 [`pressure-framing-floor.md`](pressure-framing-floor.md#emergency-bypass-sentinel).
-Per [ADR #0006 rejection](../adrs/0006-systems-analysis-pressure-framing-floor.md)
-and memory note `per_gate_floor_blocks_substitutable.md`, the model generalizes that
-anchor to the active pipeline stage, so a Trivial-tier per-gate floor block adds no
-eval-measurable load given the DTP anchor. Concrete signals here: "just a small
+Concrete signals here: "just a small
 change," "trivial fix," "quick edit" without the four criteria being demonstrable
 from the prompt or a cheap pre-check are pressure framings, NOT tier claims — route
 to Prototype/POC tier and run the standard pipeline. The named-cost emission contract

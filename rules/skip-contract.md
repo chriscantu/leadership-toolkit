@@ -37,7 +37,7 @@ otherwise call it directly.
 
 Saying "skip the gate" is NOT sufficient on its own. An override must
 **name the gate and the specific cost** being accepted, both. Valid
-forms: "skip the sketch, I accept the rework risk"; "skip goal-driven,
+forms: "skip the diagram, I accept the rework risk"; "skip goal-driven,
 I'll catch breakage in review"; "skip pr-validation, I accept the risk
 of unverified merge"; "skip DTP, I accept the risk of building on an
 unstated problem". A risk with no gate named does NOT qualify, however
@@ -68,6 +68,7 @@ verbatim cost-naming clause from the user's message):
 | Rule / skill gate | `gate=` value |
 |---|---|
 | `define-the-problem` (DTP) | `DTP` |
+| `systems-analysis` | `systems-analysis` |
 | `goal-driven.md` | `goal-driven` |
 | `visual-before-build.md` | `visual-before-build` |
 | `pr-validation.md` | `pr-validation` |
